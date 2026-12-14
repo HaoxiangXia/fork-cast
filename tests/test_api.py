@@ -134,3 +134,12 @@ def test_api_full_flow(tmp_path):
     assert r_imp.status_code == 200
     assert r_imp.json()["verdict"] == "impasse"
     assert r_imp.json()["auto_logged"] is False
+
+    # 6. Public quota pool forces Gemini Decision 1 even if client omits or requests jev-latest
+    r_pub = client.post("/api/decide", json={
+        "craving": "想喝热汤面",
+        "candidates": ["牛肉拉面", "轻食沙拉"],
+        "model": "jev-latest"
+    })
+    assert r_pub.status_code == 200
+    assert r_pub.json()["model"] == "gemini-decision-1"

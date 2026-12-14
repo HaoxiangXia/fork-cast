@@ -98,32 +98,44 @@ export function switchModel(model) {
   state.currentModel = model;
   localStorage.setItem('chilema_model', state.currentModel);
   updateModelUI();
-  const modelName = state.currentModel.startsWith('d1') ? 'Liquid D1' : 'TypeSafe Jev';
+  let modelName = 'TypeSafe Jev';
+  if (state.currentModel.startsWith('gemini')) {
+    modelName = 'Google Gemini Decision 1';
+  } else if (state.currentModel.startsWith('d1')) {
+    modelName = 'Liquid D1';
+  }
   showToast(`已切换至 ${modelName} 决策内核`);
 }
 
 export function updateModelUI() {
+  const isGemini = state.currentModel.startsWith('gemini');
   const isD1 = state.currentModel.startsWith('d1');
+  const btnGemini = document.getElementById('btn-model-gemini');
   const btnJev = document.getElementById('btn-model-jev');
   const btnD1 = document.getElementById('btn-model-d1');
-  if (btnJev && btnD1) {
-    if (isD1) {
-      btnD1.classList.add('model-tab-active');
-      btnJev.classList.remove('model-tab-active');
-    } else {
-      btnJev.classList.add('model-tab-active');
-      btnD1.classList.remove('model-tab-active');
-    }
-  }
+  btnGemini?.classList.toggle('model-tab-active', isGemini);
+  btnD1?.classList.toggle('model-tab-active', isD1);
+  btnJev?.classList.toggle('model-tab-active', !isGemini && !isD1);
 
   const keyInput = document.getElementById('cfg-api-key');
   if (keyInput) {
-    keyInput.placeholder = isD1 ? '输入 Liquid API Key ($LIQUID_API_KEY)' : '输入 TypeSafe API Key (apikey_... 或 vck_...)';
+    if (isGemini) {
+      keyInput.placeholder = '输入 Google Gemini API Key (AIza...)';
+    } else if (isD1) {
+      keyInput.placeholder = '输入 Liquid API Key ($LIQUID_API_KEY)';
+    } else {
+      keyInput.placeholder = '输入 TypeSafe API Key (apikey_... 或 vck_...)';
+    }
   }
 
   const presetsBox = document.getElementById('gateway-presets');
   if (presetsBox) {
-    if (isD1) {
+    if (isGemini) {
+      presetsBox.innerHTML = `
+        <button type="button" class="quick-tag" onclick="setPresetUrl('')" style="flex: 1; text-align: center;">Google 官方直连 (默认)</button>
+        <button type="button" class="quick-tag" onclick="setPresetUrl('https://generativelanguage.googleapis.com/v1beta/decisions')" style="flex: 1; text-align: center;">Decisions 端点</button>
+      `;
+    } else if (isD1) {
       presetsBox.innerHTML = `
         <button type="button" class="quick-tag" onclick="setPresetUrl('')" style="flex: 1; text-align: center;">官方直连 (默认)</button>
         <button type="button" class="quick-tag" onclick="setPresetUrl('https://api.liquid.ai/decisions')" style="flex: 1; text-align: center;">Liquid 直连</button>
@@ -209,6 +221,8 @@ export function setPresetUrl(url) {
     tip = '已切换至 Vercel 网关';
   } else if (url.includes('liquid')) {
     tip = '已切换至 Liquid 直连网关';
+  } else if (url.includes('googleapis')) {
+    tip = '已切换至 Google Decisions 端点';
   }
   showToast(tip);
 }

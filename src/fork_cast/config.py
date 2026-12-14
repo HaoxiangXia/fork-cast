@@ -47,12 +47,30 @@ LIQUID_BASE_URL = normalize_base_url(os.getenv("LIQUID_BASE_URL", ""), is_liquid
 if not LIQUID_BASE_URL:
     LIQUID_BASE_URL = "https://api.liquid.ai/decisions"
 
-# Default model: can be explicitly set via DEFAULT_MODEL or DECISION_MODEL,
-# or defaults to d1:free if LIQUID_API_KEY is configured without TYPESAFE_API_KEY, else JEV_MODEL
+# Google Gemini Decision 1 configuration (default public quota pool model)
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_DECISION_MODEL = os.getenv("GEMINI_DECISION_MODEL", "gemini-decision-1").strip()
+
+
+def normalize_gemini_base_url(url: str) -> str:
+    cleaned = (url or "").strip().rstrip("/")
+    if not cleaned:
+        return "https://generativelanguage.googleapis.com/v1beta/decisions"
+    if cleaned.endswith("/v1beta/decisions"):
+        return cleaned
+    if cleaned.endswith("/v1beta"):
+        return f"{cleaned}/decisions"
+    return f"{cleaned}/v1beta/decisions"
+
+
+GEMINI_BASE_URL = normalize_gemini_base_url(os.getenv("GEMINI_BASE_URL", ""))
+PUBLIC_POOL_MODEL = os.getenv("PUBLIC_POOL_MODEL", GEMINI_DECISION_MODEL).strip() or GEMINI_DECISION_MODEL
+
+# Default model: defaults to Gemini Decision 1 for the public quota pool unless overridden
 DEFAULT_MODEL = (
     os.getenv("DEFAULT_MODEL")
     or os.getenv("DECISION_MODEL")
-    or (D1_MODEL if (LIQUID_API_KEY and not TYPESAFE_API_KEY) else JEV_MODEL)
+    or PUBLIC_POOL_MODEL
 )
 
 def is_d1_model(model: str | None) -> bool:
@@ -61,10 +79,20 @@ def is_d1_model(model: str | None) -> bool:
     m = model.strip().lower()
     return m == "d1" or m.startswith("d1:") or "d1" in m
 
+
+def is_gemini_decision_model(model: str | None) -> bool:
+    if not model:
+        return False
+    m = model.strip().lower()
+    return m in {"gemini", "gemini-decision", "gemini-decision-1"} or "gemini-decision" in m
+
+
 def resolve_model_name(model: str | None) -> str:
     if not model or not model.strip():
         return DEFAULT_MODEL
     m = model.strip()
+    if m.lower() in {"gemini", "gemini-decision", "gemini-decision-1"}:
+        return GEMINI_DECISION_MODEL
     if m.lower() == "d1":
         return D1_MODEL
     if m.lower() == "jev":

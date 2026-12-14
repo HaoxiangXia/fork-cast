@@ -7,6 +7,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.141.1",
+    "httpx>=0.28.1",
     "pydantic>=2.13.5",
     "pytest>=9.1.1",
     "python-dotenv>=1.2.3",
@@ -19,7 +20,6 @@ fork-cast = "fork_cast.main:main"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "pytest-asyncio>=1.4.0",
 ]
 

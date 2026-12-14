@@ -172,11 +172,12 @@
             <span id="key-status-indicator" style="font-size: 11px; font-weight: 700; color: #DC2626;">○ 待填入 Key</span>
           </div>
           <p id="quota-settings-desc" style="font-size: 11px; color: var(--ink-muted); line-height: 1.4;">
-            支持 Jev 与 D1 决策模型。系统默认提供每日 10 次公共免费算力；填入个人 Key 无限制极速调用。
+            公共免费额度默认由 Google Gemini Decision 1 驱动（每日 10 次）；填入个人 Key 可选 Gemini / Jev / D1 无限制调用。
           </p>
 
           <!-- Model Selector -->
           <div style="display: flex; gap: 6px;">
+            <button type="button" id="btn-model-gemini" class="quick-tag" onclick="switchModel('gemini-decision-1')" style="flex: 1; text-align: center;">Gemini D1</button>
             <button type="button" id="btn-model-jev" class="quick-tag" onclick="switchModel('jev-latest')" style="flex: 1; text-align: center;">Jev (TypeSafe)</button>
             <button type="button" id="btn-model-d1" class="quick-tag" onclick="switchModel('d1:free')" style="flex: 1; text-align: center;">D1 (Liquid AI)</button>
           </div>

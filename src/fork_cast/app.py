@@ -23,6 +23,7 @@ from fork_cast.models import (
     HistoryEntry,
     QuotaStatusResponse,
 )
+from fork_cast.config import GEMINI_API_KEY, PUBLIC_POOL_MODEL
 from fork_cast.quota import quota_manager, get_beijing_today, QuotaManager
 from fork_cast.storage import CandidateStorage, HistoryStorage
 from fork_cast.engine import DecisionEngine
@@ -121,7 +122,8 @@ def create_app(
     def health_check():
         return {
             "status": "ok",
-            "mock_mode": engine.mock or not bool(engine.api_key),
+            "mock_mode": engine.mock or not bool(engine.api_key or GEMINI_API_KEY),
+            "public_pool_model": PUBLIC_POOL_MODEL,
             "candidate_count": len(cs.load_candidates()),
             "history_count": len(hs.load_history())
         }
@@ -185,14 +187,19 @@ def create_app(
             # For BYOK or Mock, query status without consuming
             _, _, quota_rem = qm.get_status(client_ip, dev_id)
 
+        # Public quota pool routes exclusively to Google Gemini Decision 1;
+        # BYOK requests honor the caller's selected model and base URL.
+        effective_model = req.model if has_byok else PUBLIC_POOL_MODEL
+        effective_base_url = req.base_url if has_byok else None
+
         decision = await engine.decide(
             craving=req.craving,
             exclusions=req.exclusions,
             candidates=req.candidates,
             recent_history=req.recent_history,
             api_key=req.api_key,
-            base_url=req.base_url,
-            model=req.model,
+            base_url=effective_base_url,
+            model=effective_model,
             history_window_hours=req.history_window_hours
         )
 

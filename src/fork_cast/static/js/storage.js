@@ -9,7 +9,7 @@ export const state = {
   appCopy: null,
   currentApiKey: '',
   currentBaseUrl: '',
-  currentModel: 'jev-latest',
+  currentModel: 'gemini-decision-1',
   currentHistoryHours: 48,
   currentCandidates: [],
   currentHistory: [],
@@ -51,7 +51,7 @@ export function getOrCreateDeviceId() {
 export function loadLocalState() {
   state.currentApiKey = (localStorage.getItem('chilema_api_key') || '').trim();
   state.currentBaseUrl = (localStorage.getItem('chilema_base_url') || '').trim();
-  state.currentModel = (localStorage.getItem('chilema_model') || 'jev-latest').trim();
+  state.currentModel = (localStorage.getItem('chilema_model') || 'gemini-decision-1').trim();
   state.currentHistoryHours = parseInt(localStorage.getItem('chilema_history_hours') || '48', 10);
 
   const rawCandidates = localStorage.getItem('chilema_candidates');

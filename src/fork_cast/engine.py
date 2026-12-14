@@ -2,6 +2,7 @@ import random
 import uuid
 from datetime import datetime, timezone
 from typing import List, Dict, Optional
+import httpx
 from typesafe_sdk import AsyncTypeSafeClient, Choice, Noul
 from fork_cast.config import (
     TYPESAFE_API_KEY,
@@ -10,11 +11,16 @@ from fork_cast.config import (
     LIQUID_API_KEY,
     D1_MODEL,
     LIQUID_BASE_URL,
+    GEMINI_API_KEY,
+    GEMINI_DECISION_MODEL,
+    GEMINI_BASE_URL,
     DEFAULT_MODEL,
     HISTORY_WINDOW_HOURS,
     is_d1_model,
+    is_gemini_decision_model,
     resolve_model_name,
     normalize_base_url,
+    normalize_gemini_base_url,
 )
 from fork_cast.models import (
     VerdictType,
@@ -83,6 +89,7 @@ class DecisionEngine:
             all_candidates = self.candidate_storage.load_candidates()
 
         active_model = resolve_model_name(model or self.model)
+        is_gemini = is_gemini_decision_model(active_model)
         is_d1 = is_d1_model(active_model)
 
         effective_pool = [c for c in all_candidates if c not in exclusions]
@@ -145,6 +152,8 @@ class DecisionEngine:
             active_key = api_key.strip()
         elif self.api_key:
             active_key = self.api_key.strip()
+        elif is_gemini:
+            active_key = GEMINI_API_KEY
         elif is_d1:
             active_key = LIQUID_API_KEY or TYPESAFE_API_KEY
         else:
@@ -152,6 +161,27 @@ class DecisionEngine:
 
         # Resolve active Base URL
         req_base_url = (base_url or "").strip()
+        if is_gemini:
+            if req_base_url:
+                active_base_url = normalize_gemini_base_url(req_base_url)
+            elif self.base_url:
+                active_base_url = normalize_gemini_base_url(self.base_url)
+            else:
+                active_base_url = GEMINI_BASE_URL
+
+            if self.mock or not active_key:
+                return await self._mock_decide(craving, state, effective_pool, persist_server, model=active_model)
+
+            return await self._gemini_decide(
+                craving=craving,
+                state=state,
+                effective_pool=effective_pool,
+                api_key=active_key,
+                base_url=active_base_url,
+                persist_server=persist_server,
+                model=active_model
+            )
+
         if req_base_url:
             active_base_url = normalize_base_url(req_base_url, is_liquid=is_d1 or ("liquid.ai" in req_base_url))
         elif self.base_url:
@@ -172,6 +202,78 @@ class DecisionEngine:
             effective_pool=effective_pool,
             api_key=active_key,
             base_url=active_base_url,
+            persist_server=persist_server,
+            model=active_model
+        )
+
+    async def _gemini_decide(
+        self,
+        craving: str,
+        state: str,
+        effective_pool: List[str],
+        api_key: str,
+        base_url: Optional[str] = None,
+        persist_server: bool = True,
+        model: Optional[str] = None
+    ) -> DecisionResponse:
+        active_model = model or GEMINI_DECISION_MODEL
+        endpoint = normalize_gemini_base_url(base_url or GEMINI_BASE_URL)
+        payload = {
+            "model": active_model,
+            "input": state,
+            "questions": {
+                "is_achievable": {
+                    "type": "noul",
+                    "instructions": "用户的就餐诉求在现实中是否合理可行且不存在自相矛盾的冲突（例如既要极度油炸又要严格0热量0脂肪，或严格无辣但要求极辣等自相矛盾）",
+                },
+                "is_indifferent": {
+                    "type": "noul",
+                    "instructions": "用户是否表达了完全无所谓、吃啥都行、没有偏好倾向、极其随意的态度",
+                },
+                "candidate_choice": {
+                    "type": "choice",
+                    "instructions": "根据用户的诉求和上下文状态，从候选列表中选择最契合的就餐选项",
+                    "criteria": {c: c for c in effective_pool},
+                },
+            },
+        }
+        headers = {
+            "x-goog-api-key": api_key,
+            "Content-Type": "application/json",
+        }
+
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                resp = await client.post(endpoint, headers=headers, json=payload)
+                resp.raise_for_status()
+                body = resp.json()
+        except Exception as e:
+            print(f"[{active_model.upper()} API WARNING] Model API call failed ({type(e).__name__}: {e}). Falling back to simulation mode.")
+            return await self._mock_decide(craving, state, effective_pool, persist_server, model=active_model)
+
+        answers = body.get("answers") or {}
+        achievable_ans = answers.get("is_achievable") or {}
+        indifferent_ans = answers.get("is_indifferent") or {}
+        choice_ans = answers.get("candidate_choice") or {}
+
+        is_achievable = float(achievable_ans.get("noul", 1.0))
+        is_indifferent = float(indifferent_ans.get("noul", 0.0))
+
+        raw_probs = choice_ans.get("probabilities") or {}
+        probabilities: Dict[str, float] = {
+            c: float(raw_probs.get(c, 0.0)) for c in effective_pool
+        }
+        confidence = float(
+            choice_ans.get("confidence", max(probabilities.values(), default=0.0))
+        )
+
+        return self._route_verdict(
+            craving=craving,
+            effective_pool=effective_pool,
+            is_achievable=is_achievable,
+            is_indifferent=is_indifferent,
+            confidence=confidence,
+            probabilities=probabilities,
             persist_server=persist_server,
             model=active_model
         )

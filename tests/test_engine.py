@@ -161,3 +161,73 @@ async def test_engine_d1_wire_call(tmp_path):
         assert mock_instance.system_one.call_args.kwargs["model"] == "d1:free"
         assert res.model == "d1:free"
         assert res.primary == "麦当劳"
+
+
+def test_gemini_config_and_url_normalization():
+    from fork_cast.config import (
+        normalize_gemini_base_url,
+        resolve_model_name,
+        is_gemini_decision_model,
+    )
+
+    assert normalize_gemini_base_url("") == "https://generativelanguage.googleapis.com/v1beta/decisions"
+    assert normalize_gemini_base_url("https://generativelanguage.googleapis.com") == "https://generativelanguage.googleapis.com/v1beta/decisions"
+    assert normalize_gemini_base_url("https://generativelanguage.googleapis.com/v1beta") == "https://generativelanguage.googleapis.com/v1beta/decisions"
+    assert normalize_gemini_base_url("https://generativelanguage.googleapis.com/v1beta/decisions") == "https://generativelanguage.googleapis.com/v1beta/decisions"
+
+    assert resolve_model_name("gemini") == "gemini-decision-1"
+    assert resolve_model_name("gemini-decision-1") == "gemini-decision-1"
+    assert is_gemini_decision_model("gemini-decision-1") is True
+    assert is_gemini_decision_model("jev-latest") is False
+
+
+@pytest.mark.asyncio
+async def test_engine_gemini_wire_call(tmp_path):
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    cs = CandidateStorage(file_path=tmp_path / "candidates.json")
+    hs = HistoryStorage(file_path=tmp_path / "history.json")
+    cs.save_candidates(["牛肉拉面", "麦当劳"])
+
+    engine = DecisionEngine(candidate_storage=cs, history_storage=hs, mock=False)
+
+    fake_http_resp = MagicMock()
+    fake_http_resp.raise_for_status = MagicMock()
+    fake_http_resp.json.return_value = {
+        "answers": {
+            "is_achievable": {"type": "noul", "noul": 0.96, "confidence": 0.96},
+            "is_indifferent": {"type": "noul", "noul": 0.04, "confidence": 0.96},
+            "candidate_choice": {
+                "type": "choice",
+                "choice": "麦当劳",
+                "probabilities": {"麦当劳": 0.88, "牛肉拉面": 0.12},
+                "confidence": 0.88,
+            },
+        }
+    }
+
+    with patch("fork_cast.engine.httpx.AsyncClient") as MockAsyncClient:
+        mock_client = MagicMock()
+        mock_client.post = AsyncMock(return_value=fake_http_resp)
+        mock_ctx = MagicMock()
+        mock_ctx.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_ctx.__aexit__ = AsyncMock(return_value=False)
+        MockAsyncClient.return_value = mock_ctx
+
+        res = await engine.decide(
+            craving="想吃麦当劳汉堡",
+            api_key="gemini_test_key",
+            model="gemini-decision-1",
+        )
+
+        mock_client.post.assert_awaited_once()
+        call_args = mock_client.post.call_args
+        assert call_args.args[0] == "https://generativelanguage.googleapis.com/v1beta/decisions"
+        assert call_args.kwargs["headers"]["x-goog-api-key"] == "gemini_test_key"
+        sent_json = call_args.kwargs["json"]
+        assert sent_json["model"] == "gemini-decision-1"
+        assert sent_json["questions"]["candidate_choice"]["type"] == "choice"
+        assert set(sent_json["questions"]["candidate_choice"]["criteria"].keys()) == {"牛肉拉面", "麦当劳"}
+        assert res.model == "gemini-decision-1"
+        assert res.verdict == VerdictType.DECISIVE_PICK
+        assert res.primary == "麦当劳"

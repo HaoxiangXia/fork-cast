@@ -1,0 +1,26 @@
+{
+  "name": "orahako-plugin-fork-cast",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Orahako API v1 plugin for Fork-Cast (吃什么)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "pack": "orahako pack .",
+    "pack:strict": "orahako pack . --strict"
+  },
+  "dependencies": {
+    "@orahako/sdk": "^0.5.1",
+    "@orahako/ui-primitives": "^0.5.1",
+    "lucide-react": "^1.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "sonner": "^2.0.0"
+  },
+  "devDependencies": {
+    "@orahako/cli": "^0.5.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.8.0"
+  }
+}

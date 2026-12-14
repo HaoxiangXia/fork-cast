@@ -128,7 +128,7 @@ async function submitDecision() {
       history_window_hours: state.currentHistoryHours,
       api_key: state.currentApiKey || null,
       base_url: state.currentBaseUrl || null,
-      model: state.currentModel,
+      model: state.currentApiKey ? state.currentModel : 'gemini-decision-1',
     }, devId);
 
     if (res.status === 429) {
