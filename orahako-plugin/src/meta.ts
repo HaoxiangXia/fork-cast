@@ -35,6 +35,8 @@ export const FORK_CAST_INJECT = [
   "settings",
 ] as const
 
+export const FORK_CAST_OPTIONAL_INJECT = ["haptics", "assets", "native"] as const
+
 export const forkCastManifest: PluginManifest = {
   id: FORK_CAST_PLUGIN_ID,
   name: "吃什么",
@@ -42,6 +44,7 @@ export const forkCastManifest: PluginManifest = {
   apiVersion: PLUGIN_API_VERSION,
   kind: "feature",
   entry: "dist/index.js",
+  styles: ["dist/index.css"],
   minAppVersion: "0.15.0",
   description: "零标签随性就餐决策机 · 大白话直出拍板、双雄转盘对决与盲盒神签",
   author: "HaoxiangXia",

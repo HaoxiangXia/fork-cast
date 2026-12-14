@@ -188,10 +188,7 @@ export function SettingsPanel({
   return (
     <div className="flex flex-col gap-5">
       <SettingsSection
-        title={t("settings.sectionPool", {
-          count: data.candidates.length,
-          cap: CANDIDATE_POOL_CAP,
-        })}
+        title={`${t("settings.sectionPool")} (${data.candidates.length}/${CANDIDATE_POOL_CAP})`}
       >
         <GroupedList inset="edge">
           <div className="flex flex-col gap-3 p-4">

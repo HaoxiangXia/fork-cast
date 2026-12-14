@@ -1,26 +1,14 @@
-import { useCallback, useRef, useState, type ReactNode } from "react"
-import { Dices, Loader2, SlidersHorizontal, Sparkles, UtensilsCrossed, X } from "lucide-react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import type { DerivedComponentProps, ObservableSource } from "@orahako/sdk"
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  ResponsiveModal,
-  ResponsiveModalBody,
-  ResponsiveModalContent,
-  ResponsiveModalDescription,
-  ResponsiveModalFooter,
-  ResponsiveModalHeader,
-  ResponsiveModalTitle,
-  Textarea,
-  useHaptics,
-} from "@orahako/ui-primitives"
+import { useHaptics } from "@orahako/ui-primitives"
+import { normalizeServerUrl } from "./api"
 import { BlindBoxModal } from "./blindbox-modal"
 import type { ForkCastDictionary } from "./dictionary"
 import { DuelModal } from "./duel-modal"
-import { SettingsPanel, type SettingsPanelActions } from "./settings-panel"
+import type { SettingsPanelActions } from "./settings-panel"
+import { SettingsModal } from "./settings-modal"
+import { ShareModal } from "./share-modal"
 import type {
   ForkCastDataStoreInstance,
   ForkCastSecretState,
@@ -34,6 +22,7 @@ export interface ForkCastPageInject {
     readonly secrets: ObservableSource<ForkCastSecretState>
     readonly session: ObservableSource<ForkCastSessionState>
   }
+  readonly iconUrl?: string
   readonly submitDecision: (craving: string) => Promise<boolean>
   readonly acceptDish: (dish: string) => void
   readonly revokeDish: (dish: string) => void
@@ -42,6 +31,8 @@ export interface ForkCastPageInject {
   readonly closeBlindBox: () => void
   readonly openDuel: () => void
   readonly closeDuel: () => void
+  readonly openShare: () => void
+  readonly closeShare: () => void
   readonly openSettings: () => void
   readonly closeSettings: () => void
   readonly restoreExclusion: (dish: string) => void
@@ -56,11 +47,23 @@ export type ForkCastPageProps = DerivedComponentProps<
   ForkCastPageInject
 >
 
+function formatClock(locale: "zh" | "en"): string {
+  const now = new Date()
+  const zhWeekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+  const enWeekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+  const w = (locale === "en" ? enWeekdays : zhWeekdays)[now.getDay()] ?? ""
+  const h = String(now.getHours()).padStart(2, "0")
+  const m = String(now.getMinutes()).padStart(2, "0")
+  return `${w} ${h}:${m}`
+}
+
 export function ForkCastPage({
   t,
+  locale,
   useStore,
   useSecrets,
   useSession,
+  iconUrl,
   submitDecision,
   acceptDish,
   revokeDish,
@@ -69,6 +72,8 @@ export function ForkCastPage({
   closeBlindBox,
   openDuel,
   closeDuel,
+  openShare,
+  closeShare,
   openSettings,
   closeSettings,
   restoreExclusion,
@@ -77,6 +82,13 @@ export function ForkCastPage({
   const performHaptic = useHaptics()
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const [craving, setCraving] = useState("")
+  const [clockText, setClockText] = useState(() => formatClock(locale))
+
+  useEffect(() => {
+    setClockText(formatClock(locale))
+    const timer = setInterval(() => setClockText(formatClock(locale)), 15000)
+    return () => clearInterval(timer)
+  }, [locale])
 
   const data = useStore()
   const secrets = useSecrets()
@@ -100,7 +112,7 @@ export function ForkCastPage({
       textareaRef.current?.focus()
       return
     }
-    performHaptic("tap")
+    performHaptic("dragStart")
     await submitDecision(trimmed)
   }, [craving, performHaptic, submitDecision, t])
 
@@ -125,8 +137,10 @@ export function ForkCastPage({
   )
 
   const handleRefocus = useCallback(() => {
+    performHaptic("tap")
+    acceptDish("")
     textareaRef.current?.focus()
-  }, [])
+  }, [acceptDish, performHaptic])
 
   const quickPrompts = [
     { label: t("input.quickTags.hotSoup"), text: t("input.quickTags.hotSoupText") },
@@ -138,89 +152,101 @@ export function ForkCastPage({
   const hasByok = Boolean(secrets.apiKey.trim())
   const quotaLabel = hasByok
     ? t("status.quotaByok")
-    : session.quotaRemaining > 0
-      ? t("status.quotaFree", {
-          remaining: session.quotaRemaining,
-          limit: session.quotaLimit,
-        })
-      : t("status.quotaExhausted")
+    : t("status.quotaFree", {
+        remaining: session.quotaRemaining,
+        limit: session.quotaLimit,
+      })
+
+  const activeDish = session.lastDecision
+    ? session.lastDecision.primary ??
+      (session.lastDecision.verdict === "impasse"
+        ? t("ticket.dishImpasse")
+        : t("ticket.dishIndifference"))
+    : ""
+  const shareUrl = `${normalizeServerUrl(data.serverUrl)}/?share=1&dish=${encodeURIComponent(activeDish)}`
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <UtensilsCrossed className="size-4.5" />
-          </div>
-          <div>
-            <h1 className="text-lg leading-tight font-semibold text-foreground">
-              {t("page.title")}
-            </h1>
-            <p className="text-xs text-muted-foreground">{t("page.subtitle")}</p>
-          </div>
+    <div className="fc-root">
+      {/* MACHINE HEADER */}
+      <header className="fc-machine-header">
+        <div className="fc-brand-title">
+          <span className="fc-status-dot" />
+          <span>{t("page.title")}</span>
+          <span className="fc-brand-subtitle">{t("page.subtitle")}</span>
         </div>
-
-        <div className="flex items-center gap-2">
-          <Button
+        <div className="fc-header-actions">
+          <button
             type="button"
-            variant="secondary"
-            size="sm"
-            className="gap-1.5"
+            className="fc-nav-btn gold"
             onClick={() => {
               performHaptic("tap")
               openBlindBox()
             }}
           >
-            <Dices className="size-4" />
-            {t("page.blindBoxBtn")}
-          </Button>
-          <Button
+            {t("page.blindBoxBtn")}({data.candidates.length})
+          </button>
+          <button
             type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
+            className="fc-nav-btn"
             onClick={() => {
               performHaptic("tap")
               openSettings()
             }}
           >
-            <SlidersHorizontal className="size-4" />
             {t("page.settingsBtn")}
-          </Button>
+          </button>
         </div>
-      </div>
+      </header>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge
-          variant={!hasByok && session.quotaRemaining <= 0 ? "destructive" : "secondary"}
-          className="font-normal"
-        >
-          {quotaLabel}
-        </Badge>
-        <Badge variant="secondary" className="font-normal">
-          {t("status.poolCount", { count: data.candidates.length })}
-        </Badge>
-        <Badge variant="outline" className="max-w-full truncate font-normal text-muted-foreground">
-          {recentDishes.length > 0
-            ? t("status.recentPrefix", {
-                hours: data.historyWindowHours,
-                items: recentDishes.join("、"),
-              })
-            : t("status.recentEmpty", { hours: data.historyWindowHours })}
-        </Badge>
-      </div>
+      {/* MACHINE BODY */}
+      <div className="fc-machine-body">
+        <div className="fc-meta-ribbon">
+          <div className="fc-clock-display">{clockText}</div>
+          <div className="fc-history-crumb" style={{ fontWeight: 700, color: "#1A241E" }}>
+            {quotaLabel}
+          </div>
+        </div>
 
-      <Card className="border border-border/70 bg-card shadow-sm">
-        <CardContent className="flex flex-col gap-3.5 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-medium text-foreground">{t("input.label")}</span>
-            <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground">
-              {hasByok ? data.model : "gemini-decision-1"}
-            </Badge>
+        <section className="fc-craving-zone">
+          <div className="fc-field-label">
+            <span>{t("input.label")}</span>
+            <div className="fc-history-crumb">
+              {recentDishes.length > 0
+                ? t("status.recentPrefix", {
+                    hours: data.historyWindowHours,
+                    items: recentDishes.join("、"),
+                  })
+                : t("status.recentEmpty", { hours: data.historyWindowHours })}
+            </div>
           </div>
 
-          <Textarea
+          {session.exclusions.length > 0 && (
+            <div className="fc-exclusion-bar">
+              <span style={{ fontSize: "11px", fontWeight: 700, color: "#D73318" }}>
+                {t("input.exclusionsLabel")}
+              </span>
+              {session.exclusions.map((item) => (
+                <span key={item} className="fc-excl-tag">
+                  {item}
+                  <button
+                    type="button"
+                    aria-label={t("input.restoreExclusion", { name: item })}
+                    onClick={() => {
+                      performHaptic("tap")
+                      restoreExclusion(item)
+                      toast.info(t("toast.exclusionRestored", { name: item }))
+                    }}
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          <textarea
             ref={textareaRef}
+            className="fc-craving-textarea"
             value={craving}
             onChange={(e) => setCraving(e.target.value)}
             onKeyDown={(e) => {
@@ -229,85 +255,78 @@ export function ForkCastPage({
                 void handleSubmit()
               }
             }}
-            rows={3}
             placeholder={t("input.placeholder")}
-            className="resize-none bg-muted/40"
           />
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs text-muted-foreground">{t("input.quickLabel")}:</span>
+          <div className="fc-tag-rack">
+            <span className="fc-tag-rack-label">{t("input.quickLabel")}</span>
             {quickPrompts.map((prompt) => (
               <button
                 key={prompt.label}
                 type="button"
+                className="fc-quick-tag"
                 onClick={() => {
                   performHaptic("tap")
                   setCraving(prompt.text)
                 }}
-                className="rounded-full bg-muted px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-primary/12 hover:text-primary active:scale-[0.98]"
               >
                 {prompt.label}
               </button>
             ))}
           </div>
+        </section>
 
-          {session.exclusions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-muted/50 px-3 py-2">
-              <span className="text-xs text-muted-foreground">{t("input.exclusionsLabel")}:</span>
-              {session.exclusions.map((item) => (
-                <Badge key={item} variant="outline" className="gap-1 bg-card text-xs font-normal">
-                  <span>{item}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      performHaptic("tap")
-                      restoreExclusion(item)
-                      toast.info(t("toast.exclusionRestored", { name: item }))
-                    }}
-                    aria-label={t("input.restoreExclusion", { name: item })}
-                    className="rounded-full text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </Badge>
-              ))}
-            </div>
-          )}
+        <button
+          type="button"
+          className="fc-btn-slap"
+          disabled={session.isSubmitting}
+          onClick={() => void handleSubmit()}
+        >
+          <span>{session.isSubmitting ? t("input.submitting") : t("input.submit")}</span>
+        </button>
 
-          <Button
-            type="button"
-            size="lg"
-            disabled={session.isSubmitting}
-            onClick={() => void handleSubmit()}
-            className="w-full gap-2 font-semibold"
+        <div className="fc-dispenser-slot">
+          <div className="fc-slot-slit" />
+          <span className="fc-slot-label">{t("input.dispenserSlot")}</span>
+        </div>
+
+        {session.lastDecision && (
+          <TicketCard
+            decision={session.lastDecision}
+            serialNo={session.ticketSerial}
+            timeStr={session.ticketTime}
+            shareUrl={shareUrl}
+            t={t}
+            onAccept={handleAcceptMeal}
+            onRevoke={handleRevokeMeal}
+            onOpenShare={() => {
+              performHaptic("tap")
+              openShare()
+            }}
+            onRefocus={handleRefocus}
+            onOpenBlindBox={() => {
+              performHaptic("tap")
+              openBlindBox()
+            }}
+            onOpenDuel={() => {
+              performHaptic("tap")
+              openDuel()
+            }}
+          />
+        )}
+
+        <footer className="fc-page-footer">
+          <a
+            href="https://github.com/HaoxiangXia/fork-cast"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="fc-footer-github-link"
           >
-            {session.isSubmitting ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                {t("input.submitting")}
-              </>
-            ) : (
-              <>
-                <Sparkles className="size-4" />
-                {t("input.submit")}
-              </>
-            )}
-          </Button>
-        </CardContent>
-      </Card>
-
-      {session.lastDecision && (
-        <TicketCard
-          decision={session.lastDecision}
-          t={t}
-          onAccept={handleAcceptMeal}
-          onRevoke={handleRevokeMeal}
-          onShare={(decision) => void copyShareText(decision)}
-          onRefocus={handleRefocus}
-          onOpenBlindBox={openBlindBox}
-          onOpenDuel={openDuel}
-        />
-      )}
+            <span>{t("page.githubLink")}</span>
+          </a>
+          <span className="fc-footer-tagline">{t("page.footerTagline")}</span>
+        </footer>
+      </div>
 
       <DuelModal
         open={session.duelOpen}
@@ -330,31 +349,29 @@ export function ForkCastPage({
         }}
       />
 
-      <ResponsiveModal
+      <ShareModal
+        open={session.shareOpen}
+        decision={session.lastDecision}
+        craving={session.lastCraving}
+        serialNo={session.ticketSerial}
+        timeStr={session.ticketTime}
+        shareUrl={shareUrl}
+        iconUrl={iconUrl}
+        t={t}
+        onClose={closeShare}
+        onCopyLink={copyShareText}
+      />
+
+      <SettingsModal
         open={session.settingsOpen}
-        onOpenChange={(next) => (!next ? closeSettings() : openSettings())}
-      >
-        <ResponsiveModalContent className="sm:max-w-lg">
-          <ResponsiveModalHeader>
-            <ResponsiveModalTitle>{t("settings.title")}</ResponsiveModalTitle>
-            <ResponsiveModalDescription>{t("settings.description")}</ResponsiveModalDescription>
-          </ResponsiveModalHeader>
-          <ResponsiveModalBody className="py-2">
-            <SettingsPanel
-              data={data}
-              secrets={secrets}
-              actions={settingsActions}
-              t={t}
-              nested
-            />
-          </ResponsiveModalBody>
-          <ResponsiveModalFooter>
-            <Button type="button" className="w-full sm:w-auto" onClick={closeSettings}>
-              {t("settings.done")}
-            </Button>
-          </ResponsiveModalFooter>
-        </ResponsiveModalContent>
-      </ResponsiveModal>
+        data={data}
+        secrets={secrets}
+        quotaRemaining={session.quotaRemaining}
+        quotaLimit={session.quotaLimit}
+        actions={settingsActions}
+        t={t}
+        onClose={closeSettings}
+      />
     </div>
   )
 }

@@ -5,6 +5,7 @@
   "apiVersion": 1,
   "kind": "feature",
   "entry": "dist/index.js",
+  "styles": ["dist/index.css"],
   "minAppVersion": "0.15.0",
   "description": "零标签随性就餐决策机 · 大白话直出拍板、双雄转盘对决与盲盒神签",
   "author": "HaoxiangXia",

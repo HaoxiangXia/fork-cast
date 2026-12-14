@@ -1,41 +1,149 @@
-import type { ReactNode } from "react"
-import { Check, Copy, Dices, RotateCcw, Sparkles, Swords, Utensils } from "lucide-react"
+import { useId, type ReactNode } from "react"
 import type { Translator } from "@orahako/sdk"
-import { Badge, Button, Card, CardContent, Progress, cn } from "@orahako/ui-primitives"
 import type { ForkCastDictionary } from "./dictionary"
+import { getQRCodePathData } from "./qrcode"
 import type { DecisionResponse, VerdictType } from "./types"
+
+export interface TicketPaperProps {
+  readonly decision: DecisionResponse
+  readonly serialNo: string
+  readonly timeStr: string
+  readonly shareUrl: string
+  readonly t: Translator<ForkCastDictionary>
+}
+
+function getStampClass(verdict: VerdictType): string {
+  switch (verdict) {
+    case "decisive_pick":
+      return "fc-stamp-seal decisive"
+    case "soft_pick":
+      return "fc-stamp-seal soft"
+    case "impasse":
+      return "fc-stamp-seal impasse"
+    case "indifference":
+    case "blind_box":
+      return "fc-stamp-seal indifference"
+    case "dilemma_duel":
+      return "fc-stamp-seal duel"
+  }
+}
+
+export function TicketPaper({
+  decision,
+  serialNo,
+  timeStr,
+  shareUrl,
+  t,
+}: TicketPaperProps): ReactNode {
+  const patternId = useId().replace(/:/g, "_")
+  const dishTitle =
+    decision.primary ??
+    (decision.verdict === "impasse" ? t("ticket.dishImpasse") : t("ticket.dishIndifference"))
+
+  const stampLabel = t(`ticket.stamps.${decision.verdict}` as const)
+  const { viewBoxSize, path } = getQRCodePathData(shareUrl, 2)
+
+  const probEntries = Object.entries(decision.probabilities ?? {})
+  const topPairs = probEntries
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([k, v]) => `${k}: ${Math.round(v * 100)}%`)
+    .join("  |  ")
+
+  return (
+    <div className="fc-ticket-paper-card">
+      <div className="fc-ticket-paper">
+        <div className={getStampClass(decision.verdict)}>{stampLabel}</div>
+        <div className="fc-ticket-header">
+          <div className="fc-ticket-brand">{t("ticket.brand")}</div>
+          <div className="fc-ticket-time">{timeStr}</div>
+        </div>
+        <div className="fc-ticket-verdict-box">
+          <div className="fc-verdict-dish">{dishTitle}</div>
+          {decision.alternatives.length > 0 && (
+            <div className="fc-verdict-alt">
+              {t("ticket.alternatives", { items: decision.alternatives.join("、") })}
+            </div>
+          )}
+        </div>
+        <div className="fc-ticket-quote">“{decision.message}”</div>
+        {probEntries.length > 0 && (
+          <div className="fc-prob-breakdown">
+            <div className="fc-prob-header">
+              <span>{t("ticket.confidence")}</span>
+              <span>{Math.round((decision.confidence ?? 0) * 100)}%</span>
+            </div>
+            {topPairs && (
+              <div style={{ fontSize: "10px", lineHeight: 1.3 }}>
+                {t("ticket.distribution", { items: topPairs })}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="fc-receipt-footer-section">
+          <div className="fc-receipt-qr-row">
+            <div className="fc-receipt-qr-box">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}
+                width={56}
+                height={56}
+                shapeRendering="crispEdges"
+              >
+                <rect width="100%" height="100%" fill="#FFFFFF" />
+                <path d={path} fill="#141A16" />
+              </svg>
+            </div>
+            <div className="fc-receipt-qr-meta">
+              <div className="fc-receipt-serial">
+                {t("ticket.serialPrefix")}
+                {serialNo}
+              </div>
+              <div className="fc-receipt-qr-title">{t("ticket.qrTitle")}</div>
+              <div className="fc-receipt-qr-sub">{t("ticket.qrSub")}</div>
+              <div className="fc-receipt-engine-tag">{t("ticket.qrTag")}</div>
+            </div>
+          </div>
+          <div className="fc-receipt-notice">{t("ticket.notice")}</div>
+        </div>
+      </div>
+      <svg className="fc-ticket-zigzag-svg" height="10" aria-hidden="true">
+        <defs>
+          <pattern id={patternId} width="16" height="10" patternUnits="userSpaceOnUse">
+            <polygon points="0,0 8,8 16,0" fill="#FFFFFF" />
+            <polyline points="0,0 8,8 16,0" fill="none" stroke="#1E2721" strokeWidth="2" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="2" fill="#FFFFFF" />
+        <rect width="100%" height="10" fill={`url(#${patternId})`} />
+      </svg>
+    </div>
+  )
+}
 
 interface TicketCardProps {
   readonly decision: DecisionResponse
+  readonly serialNo: string
+  readonly timeStr: string
+  readonly shareUrl: string
   readonly t: Translator<ForkCastDictionary>
   readonly onAccept: (dish: string) => void
   readonly onRevoke: (dish: string) => void
-  readonly onShare: (decision: DecisionResponse) => void
+  readonly onOpenShare: () => void
   readonly onRefocus: () => void
   readonly onOpenBlindBox: () => void
   readonly onOpenDuel: () => void
 }
 
-function getStampStyle(verdict: VerdictType): string {
-  switch (verdict) {
-    case "decisive_pick":
-      return "border-primary/40 bg-primary/12 text-primary"
-    case "soft_pick":
-    case "dilemma_duel":
-    case "indifference":
-    case "blind_box":
-      return "border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300"
-    case "impasse":
-      return "border-destructive/40 bg-destructive/10 text-destructive"
-  }
-}
-
 export function TicketCard({
   decision,
+  serialNo,
+  timeStr,
+  shareUrl,
   t,
   onAccept,
   onRevoke,
-  onShare,
+  onOpenShare,
   onRefocus,
   onOpenBlindBox,
   onOpenDuel,
@@ -44,131 +152,81 @@ export function TicketCard({
     decision.primary ??
     (decision.verdict === "impasse" ? t("ticket.dishImpasse") : t("ticket.dishIndifference"))
 
-  const stampKey = `ticket.stamps.${decision.verdict}` as const
-  const stampLabel = t(stampKey)
-  const confidencePct = Math.max(0, Math.min(100, Math.round((decision.confidence ?? 0) * 100)))
-
-  const topProbs = Object.entries(decision.probabilities ?? {})
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([name, prob]) => `${name} ${Math.round(prob * 100)}%`)
-    .join(" · ")
-
   return (
-    <Card className="overflow-hidden border border-border/70 bg-card shadow-sm">
-      <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <Utensils className="size-3.5 text-primary" />
-            <span>{t("ticket.brand")}</span>
-            {decision.model && (
-              <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-normal">
-                {decision.model}
-              </Badge>
-            )}
-          </div>
-          <span
-            className={cn(
-              "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold",
-              getStampStyle(decision.verdict)
-            )}
-          >
-            {stampLabel}
-          </span>
-        </div>
-
-        <div className="rounded-xl bg-muted/55 px-4 py-3.5 text-center">
-          <div className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {dishTitle}
-          </div>
-          {decision.alternatives.length > 0 && (
-            <div className="mt-1.5 text-xs text-muted-foreground">
-              {t("ticket.alternatives", { items: decision.alternatives.join("、") })}
-            </div>
-          )}
-        </div>
-
-        <p className="rounded-lg border-l-2 border-primary/50 bg-primary/5 px-3 py-2 text-sm leading-relaxed text-foreground">
-          “{decision.message}”
-        </p>
-
-        {Object.keys(decision.probabilities ?? {}).length > 0 && (
-          <div className="flex flex-col gap-1.5 rounded-xl bg-muted/40 px-3.5 py-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-muted-foreground">{t("ticket.confidence")}</span>
-              <span className="font-semibold text-foreground tabular-nums">{confidencePct}%</span>
-            </div>
-            <Progress value={confidencePct} className="h-1.5" />
-            {topProbs && (
-              <div className="pt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                {t("ticket.distribution", { items: topProbs })}
-              </div>
-            )}
-          </div>
+    <div className="fc-ticket-assembly">
+      <TicketPaper
+        decision={decision}
+        serialNo={serialNo}
+        timeStr={timeStr}
+        shareUrl={shareUrl}
+        t={t}
+      />
+      <div className="fc-ticket-controls">
+        {(decision.verdict === "decisive_pick" || decision.verdict === "soft_pick") && (
+          <>
+            <button type="button" className="fc-btn-eat" onClick={() => onAccept(dishTitle)}>
+              {t("ticket.actions.eat")}
+            </button>
+            <button type="button" className="fc-btn-share-ticket" onClick={onOpenShare}>
+              {t("ticket.actions.share")}
+            </button>
+            <button type="button" className="fc-btn-revoke" onClick={() => onRevoke(dishTitle)}>
+              {t("ticket.actions.revoke")}
+            </button>
+          </>
         )}
 
-        <div className="flex flex-wrap gap-2 pt-0.5">
-          {(decision.verdict === "decisive_pick" || decision.verdict === "soft_pick") && (
-            <>
-              <Button className="flex-1 gap-1.5" onClick={() => onAccept(dishTitle)}>
-                <Check className="size-4" />
-                {t("ticket.actions.eat")}
-              </Button>
-              <Button variant="secondary" className="gap-1.5" onClick={() => onShare(decision)}>
-                <Copy className="size-4" />
-                {t("ticket.actions.share")}
-              </Button>
-              <Button variant="outline" className="gap-1.5" onClick={() => onRevoke(dishTitle)}>
-                <RotateCcw className="size-4" />
-                {t("ticket.actions.revoke")}
-              </Button>
-            </>
-          )}
+        {decision.verdict === "impasse" && (
+          <>
+            <button
+              type="button"
+              className="fc-btn-eat"
+              style={{ background: "#1A241E" }}
+              onClick={onRefocus}
+            >
+              {t("ticket.actions.refocus")}
+            </button>
+            <button type="button" className="fc-btn-share-ticket" onClick={onOpenShare}>
+              {t("ticket.actions.share")}
+            </button>
+          </>
+        )}
 
-          {decision.verdict === "impasse" && (
-            <>
-              <Button className="flex-1 gap-1.5" onClick={onRefocus}>
-                <Sparkles className="size-4" />
-                {t("ticket.actions.refocus")}
-              </Button>
-              <Button variant="secondary" className="gap-1.5" onClick={() => onShare(decision)}>
-                <Copy className="size-4" />
-                {t("ticket.actions.share")}
-              </Button>
-            </>
-          )}
+        {decision.verdict === "indifference" && (
+          <>
+            <button
+              type="button"
+              className="fc-btn-eat"
+              style={{ background: "#C27911" }}
+              onClick={onOpenBlindBox}
+            >
+              {t("ticket.actions.drawBlindBox")}
+            </button>
+            <button type="button" className="fc-btn-share-ticket" onClick={onOpenShare}>
+              {t("ticket.actions.share")}
+            </button>
+          </>
+        )}
 
-          {decision.verdict === "indifference" && (
-            <>
-              <Button className="flex-1 gap-1.5" onClick={onOpenBlindBox}>
-                <Dices className="size-4" />
-                {t("ticket.actions.drawBlindBox")}
-              </Button>
-              <Button variant="secondary" className="gap-1.5" onClick={() => onShare(decision)}>
-                <Copy className="size-4" />
-                {t("ticket.actions.share")}
-              </Button>
-            </>
-          )}
-
-          {decision.verdict === "dilemma_duel" && (
-            <>
-              <Button className="flex-1 gap-1.5" onClick={() => onAccept(dishTitle)}>
-                <Check className="size-4" />
-                {t("ticket.actions.acceptDuel")}
-              </Button>
-              <Button variant="secondary" className="gap-1.5" onClick={() => onShare(decision)}>
-                <Copy className="size-4" />
-                {t("ticket.actions.share")}
-              </Button>
-              <Button variant="outline" className="gap-1.5" onClick={onOpenDuel}>
-                <Swords className="size-4" />
-                {t("ticket.actions.viewDuel")}
-              </Button>
-            </>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        {decision.verdict === "dilemma_duel" && (
+          <>
+            <button type="button" className="fc-btn-eat" onClick={() => onAccept(dishTitle)}>
+              {t("ticket.actions.acceptDuel")}
+            </button>
+            <button type="button" className="fc-btn-share-ticket" onClick={onOpenShare}>
+              {t("ticket.actions.share")}
+            </button>
+            <button
+              type="button"
+              className="fc-btn-revoke"
+              style={{ color: "#C27911", borderColor: "#C27911" }}
+              onClick={onOpenDuel}
+            >
+              {t("ticket.actions.viewDuel")}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
   )
 }

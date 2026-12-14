@@ -1,18 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import { Check, Dices, RefreshCw } from "lucide-react"
 import type { Translator } from "@orahako/sdk"
-import {
-  Badge,
-  Button,
-  ResponsiveModal,
-  ResponsiveModalBody,
-  ResponsiveModalContent,
-  ResponsiveModalDescription,
-  ResponsiveModalFooter,
-  ResponsiveModalHeader,
-  ResponsiveModalTitle,
-  useHaptics,
-} from "@orahako/ui-primitives"
+import { useHaptics } from "@orahako/ui-primitives"
 import type { ForkCastDictionary } from "./dictionary"
 
 interface BlindBoxModalProps {
@@ -37,6 +25,7 @@ export function BlindBoxModal({
   const [rolling, setRolling] = useState(false)
   const [displayDish, setDisplayDish] = useState("")
   const [selectedDish, setSelectedDish] = useState<string | null>(null)
+  const [offsetY, setOffsetY] = useState(0)
 
   const available = candidates.filter((item) => !exclusions.includes(item))
 
@@ -53,10 +42,12 @@ export function BlindBoxModal({
       setRolling(false)
       setSelectedDish(null)
       setDisplayDish("")
+      setOffsetY(0)
+      performHaptic("reject")
       return
     }
 
-    const chosen = available[Math.floor(Math.random() * available.length)] ?? available[0]
+    const chosen = available[Math.floor(Math.random() * available.length)] ?? available[0]!
     setRolling(true)
     setSelectedDish(null)
     performHaptic("dragStart")
@@ -68,12 +59,14 @@ export function BlindBoxModal({
       step += 1
       const preview = available[Math.floor(Math.random() * available.length)] ?? chosen
       setDisplayDish(preview)
-      if (step % 2 === 0) performHaptic("segmentTick")
+      setOffsetY(step % 2 === 0 ? -3 : 3)
+      performHaptic("segmentTick")
 
       if (step < maxSteps) {
-        const delay = 40 + Math.pow(step / maxSteps, 2) * 150
+        const delay = 40 + Math.pow(step / maxSteps, 2) * 160
         timerRef.current = setTimeout(tick, delay)
       } else {
+        setOffsetY(0)
         setDisplayDish(chosen)
         setSelectedDish(chosen)
         setRolling(false)
@@ -92,65 +85,99 @@ export function BlindBoxModal({
       setRolling(false)
       setSelectedDish(null)
       setDisplayDish("")
+      setOffsetY(0)
     }
     return clearTimer
   }, [open])
 
+  if (!open) return null
+
   return (
-    <ResponsiveModal open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <ResponsiveModalContent className="sm:max-w-md">
-        <ResponsiveModalHeader>
-          <ResponsiveModalTitle className="flex items-center gap-2">
-            <Dices className="size-4 text-primary" />
-            {t("blindBox.title")}
-          </ResponsiveModalTitle>
-          <ResponsiveModalDescription>{t("blindBox.subtitle")}</ResponsiveModalDescription>
-        </ResponsiveModalHeader>
-
-        <ResponsiveModalBody className="flex flex-col items-center gap-4 py-3">
-          {available.length === 0 ? (
-            <div className="w-full rounded-xl bg-muted/60 px-4 py-6 text-center text-sm text-muted-foreground">
-              {t("blindBox.empty")}
-            </div>
-          ) : (
-            <div className="flex w-full flex-col items-center gap-2.5 rounded-2xl bg-muted/55 px-4 py-7 text-center">
-              {selectedDish && !rolling && (
-                <Badge className="bg-primary/12 text-primary hover:bg-primary/12">
-                  {t("blindBox.resultBadge")}
-                </Badge>
-              )}
-              <div className="min-h-[2.25rem] text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                {displayDish || t("blindBox.ready")}
-              </div>
-              {rolling && (
-                <div className="text-xs text-muted-foreground">{t("blindBox.rolling")}</div>
-              )}
-            </div>
-          )}
-        </ResponsiveModalBody>
-
-        <ResponsiveModalFooter>
-          <Button
-            variant="secondary"
-            className="gap-1.5"
-            disabled={rolling || available.length === 0}
-            onClick={startRoll}
+    <div
+      className="fc-modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !rolling) onClose()
+      }}
+    >
+      <div className="fc-modal-box" style={{ textAlign: "center", maxWidth: "400px" }}>
+        <div className="fc-modal-head">
+          <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
+            <span>{t("blindBox.title")}</span>
+            <span style={{ fontSize: "11px", fontWeight: "normal", color: "#D1D5DB" }}>
+              {t("blindBox.tag")}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="fc-modal-close"
+            onClick={() => {
+              if (!rolling) onClose()
+            }}
           >
-            <RefreshCw className="size-4" />
-            {selectedDish ? t("blindBox.reroll") : t("blindBox.roll")}
-          </Button>
-          {selectedDish && !rolling ? (
-            <Button className="gap-1.5" onClick={() => onAccept(selectedDish)}>
-              <Check className="size-4" />
-              {t("blindBox.accept")}
-            </Button>
-          ) : (
-            <Button variant="outline" onClick={onClose}>
-              {t("blindBox.close")}
-            </Button>
+            ✕
+          </button>
+        </div>
+
+        <div className="fc-modal-content" style={{ padding: "18px 16px 20px", gap: "14px" }}>
+          <div className="fc-lottery-window">
+            <div
+              className="fc-lottery-reel-text"
+              style={{ transform: `translateY(${offsetY}px)` }}
+            >
+              {available.length === 0 ? t("blindBox.empty") : displayDish || t("blindBox.ready")}
+            </div>
+          </div>
+
+          {selectedDish && !rolling && (
+            <div>
+              <div className="fc-fortune-tag">{t("blindBox.resultBadge")}</div>
+              <div className="fc-fortune-dish">{selectedDish}</div>
+              <div style={{ fontSize: "11px", color: "#59675F" }}>{t("blindBox.hint")}</div>
+            </div>
           )}
-        </ResponsiveModalFooter>
-      </ResponsiveModalContent>
-    </ResponsiveModal>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "4px" }}>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button
+                type="button"
+                className="fc-btn-slap"
+                disabled={rolling || available.length === 0}
+                style={{
+                  flex: 1,
+                  height: "44px",
+                  fontSize: "14px",
+                  background: "#C27911",
+                  boxShadow: "0 3px 0 #925807",
+                }}
+                onClick={startRoll}
+              >
+                {selectedDish ? t("blindBox.reroll") : t("blindBox.roll")}
+              </button>
+              {selectedDish && !rolling && (
+                <button
+                  type="button"
+                  className="fc-btn-eat"
+                  style={{ flex: 1, height: "44px", fontSize: "14px" }}
+                  onClick={() => {
+                    performHaptic("confirm")
+                    onAccept(selectedDish)
+                  }}
+                >
+                  {t("blindBox.accept")}
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              className="fc-btn-revoke"
+              style={{ width: "100%", height: "36px", fontSize: "12px" }}
+              onClick={onClose}
+            >
+              {t("blindBox.close")}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }

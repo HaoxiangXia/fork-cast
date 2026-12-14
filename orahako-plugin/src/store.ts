@@ -25,12 +25,16 @@ export interface ForkCastSessionState {
   readonly exclusions: readonly string[]
   readonly isSubmitting: boolean
   readonly lastDecision: DecisionResponse | null
+  readonly lastCraving: string
+  readonly ticketSerial: string
+  readonly ticketTime: string
   readonly quotaRemaining: number
   readonly quotaLimit: number
   readonly duelOpen: boolean
   readonly duelContenders: readonly string[]
   readonly duelWinner: string | null
   readonly blindBoxOpen: boolean
+  readonly shareOpen: boolean
   readonly settingsOpen: boolean
 }
 
@@ -178,12 +182,16 @@ export const forkCastSessionStore = defineStore({
     exclusions: [],
     isSubmitting: false,
     lastDecision: null,
+    lastCraving: "",
+    ticketSerial: "",
+    ticketTime: "",
     quotaRemaining: 10,
     quotaLimit: 10,
     duelOpen: false,
     duelContenders: [],
     duelWinner: null,
     blindBoxOpen: false,
+    shareOpen: false,
     settingsOpen: false,
   }),
   actions: {
@@ -193,8 +201,20 @@ export const forkCastSessionStore = defineStore({
     setQuota(ctx, remaining: number, limit: number) {
       ctx.set((prev) => ({ ...prev, quotaRemaining: remaining, quotaLimit: limit }))
     },
-    setDecision(ctx, decision: DecisionResponse | null) {
-      ctx.set((prev) => ({ ...prev, lastDecision: decision }))
+    setDecision(
+      ctx,
+      decision: DecisionResponse | null,
+      craving = "",
+      serial = "",
+      timeStr = ""
+    ) {
+      ctx.set((prev) => ({
+        ...prev,
+        lastDecision: decision,
+        lastCraving: decision ? craving : "",
+        ticketSerial: decision ? serial : "",
+        ticketTime: decision ? timeStr : "",
+      }))
     },
     addExclusion(ctx, name: string) {
       const cleaned = name.trim()
@@ -230,6 +250,12 @@ export const forkCastSessionStore = defineStore({
     },
     closeBlindBox(ctx) {
       ctx.set((prev) => ({ ...prev, blindBoxOpen: false }))
+    },
+    openShare(ctx) {
+      ctx.set((prev) => ({ ...prev, shareOpen: true }))
+    },
+    closeShare(ctx) {
+      ctx.set((prev) => ({ ...prev, shareOpen: false }))
     },
     setSettingsOpen(ctx, open: boolean) {
       ctx.set((prev) => ({ ...prev, settingsOpen: open }))

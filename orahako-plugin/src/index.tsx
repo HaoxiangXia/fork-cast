@@ -1,3 +1,4 @@
+import "./machine.css"
 import type { ReactNode } from "react"
 import { UtensilsCrossed } from "lucide-react"
 import { toast } from "sonner"
@@ -15,6 +16,7 @@ import {
 import { forkCastDictionary, type ForkCastDictionary } from "./dictionary"
 import {
   FORK_CAST_INJECT,
+  FORK_CAST_OPTIONAL_INJECT,
   FORK_CAST_ROUTE,
   FORK_CAST_SETTINGS_CATEGORY_ID,
   forkCastManifest,
@@ -66,11 +68,27 @@ function ForkCastSettingsPage({
   )
 }
 
+function buildTicketStampMeta(): { readonly serial: string; readonly timeStr: string } {
+  const now = new Date()
+  const yyyy = now.getFullYear()
+  const mm = String(now.getMonth() + 1).padStart(2, "0")
+  const dd = String(now.getDate()).padStart(2, "0")
+  const hh = String(now.getHours()).padStart(2, "0")
+  const min = String(now.getMinutes()).padStart(2, "0")
+  const ss = String(now.getSeconds()).padStart(2, "0")
+  const rand = Math.floor(1000 + Math.random() * 9000)
+  return {
+    serial: `FC-${yyyy}${mm}${dd}-${rand}`,
+    timeStr: `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`,
+  }
+}
+
 export const forkCastPlugin = definePlugin({
   manifest: forkCastManifest,
   inject: FORK_CAST_INJECT,
+  optionalInject: FORK_CAST_OPTIONAL_INJECT,
   apply(ctx) {
-    const { ui, i18n, storage, http, router, settings } = ctx
+    const { ui, i18n, storage, http, router, settings, haptics, assets } = ctx
     const t = i18n.translator(forkCastDictionary)
     i18n.register(forkCastDictionary)
 
@@ -122,6 +140,7 @@ export const forkCastPlugin = definePlugin({
       const session = sessionStore.source.getSnapshot()
 
       if (data.candidates.length === 0) {
+        haptics?.perform("reject")
         toast.info(t("toast.poolEmpty"))
         sessionStore.actions.setSettingsOpen(true)
         return false
@@ -129,6 +148,7 @@ export const forkCastPlugin = definePlugin({
 
       const hasByok = Boolean(secrets.apiKey.trim())
       if (!hasByok && session.quotaRemaining <= 0) {
+        haptics?.perform("reject")
         toast.error(t("toast.quotaExhausted"))
         sessionStore.actions.setSettingsOpen(true)
         return false
@@ -164,7 +184,8 @@ export const forkCastPlugin = definePlugin({
           dataStore.actions.appendHistory(result.history_entry)
         }
 
-        sessionStore.actions.setDecision(result)
+        const { serial, timeStr } = buildTicketStampMeta()
+        sessionStore.actions.setDecision(result, craving, serial, timeStr)
 
         if (result.verdict === "dilemma_duel") {
           const contenders =
@@ -174,11 +195,15 @@ export const forkCastPlugin = definePlugin({
                 ? [result.primary, ...result.alternatives]
                 : []
           sessionStore.actions.openDuel(contenders, result.primary)
+          haptics?.perform("tap")
+        } else {
+          haptics?.perform("confirm")
         }
 
         return true
       } catch (err) {
         if (disposed) return false
+        haptics?.perform("reject")
         if (err instanceof ForkCastApiError && err.code === "quota_exhausted") {
           sessionStore.actions.setQuota(0, session.quotaLimit)
           toast.error(t("toast.quotaExhausted"))
@@ -211,16 +236,17 @@ export const forkCastPlugin = definePlugin({
         (decision.verdict === "impasse" ? t("ticket.dishImpasse") : t("ticket.dishIndifference"))
       const base = normalizeServerUrl(dataStore.source.getSnapshot().serverUrl)
       const shareUrl = `${base}/?share=1&dish=${encodeURIComponent(dish)}`
-      const text = `${t("ticket.brand")}：${dish}\n“${decision.message}”\n${shareUrl}`
       try {
         if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(text)
+          await navigator.clipboard.writeText(shareUrl)
+          haptics?.perform("confirm")
           toast.success(t("toast.copied"))
           return
         }
       } catch {
         // Fallback below
       }
+      haptics?.perform("reject")
       toast.error(t("toast.copyFailed"))
     }
 
@@ -253,6 +279,7 @@ export const forkCastPlugin = definePlugin({
             secrets: secretStore.source,
             session: sessionStore.source,
           },
+          iconUrl: assets?.url("assets/icon.png"),
           submitDecision,
           acceptDish,
           revokeDish,
@@ -271,6 +298,8 @@ export const forkCastPlugin = definePlugin({
             sessionStore.actions.openDuel(contenders, current.primary)
           },
           closeDuel: () => sessionStore.actions.closeDuel(),
+          openShare: () => sessionStore.actions.openShare(),
+          closeShare: () => sessionStore.actions.closeShare(),
           openSettings: () => sessionStore.actions.setSettingsOpen(true),
           closeSettings: () => sessionStore.actions.setSettingsOpen(false),
           restoreExclusion: (dish) => sessionStore.actions.removeExclusion(dish),
@@ -307,6 +336,10 @@ export const forkCastPlugin = definePlugin({
       const s = sessionStore.source.getSnapshot()
       if (s.settingsOpen) {
         sessionStore.actions.setSettingsOpen(false)
+        return false
+      }
+      if (s.shareOpen) {
+        sessionStore.actions.closeShare()
         return false
       }
       if (s.duelOpen) {
