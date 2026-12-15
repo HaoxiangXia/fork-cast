@@ -7,7 +7,8 @@ import {
   showToast,
   updateStatusBadges,
   renderExclusions,
-  openSettingsModal
+  openSettingsModal,
+  syncQuickTagsWithInput
 } from './ui.js';
 import { openBlindBoxModal } from './blindbox.js';
 import { openDuelModal } from './duel.js';
@@ -60,13 +61,13 @@ export function renderTicket(data) {
   } else if (data.verdict === 'impasse') {
     stampMarkup = `<div class="stamp-seal impasse">${stampText}</div>`;
     actionButtons = `
-      <button onclick="refocusInput()" class="btn-eat" style="background: var(--steel-dark); flex: 1;">${btnRefocusText}</button>
+      <button onclick="refocusInput()" class="btn-eat" style="background: linear-gradient(180deg, #3D2B1D 0%, #24180F 100%); flex: 1;">${btnRefocusText}</button>
       <button type="button" onclick="openShareModal()" class="btn-share-ticket" style="flex: 1;">${btnShareText}</button>
     `;
   } else if (data.verdict === 'indifference') {
     stampMarkup = `<div class="stamp-seal indifference">${stampText}</div>`;
     actionButtons = `
-      <button onclick="openBlindBoxModal()" class="btn-eat" style="background: var(--broth-gold); flex: 1;">${btnBlindBoxText}</button>
+      <button onclick="openBlindBoxModal()" class="btn-eat" style="background: linear-gradient(180deg, #D8B979 0%, #A98643 100%); color: #261807; text-shadow: 0 1px 0 rgba(255, 244, 210, 0.65); flex: 1;">${btnBlindBoxText}</button>
       <button type="button" onclick="openShareModal()" class="btn-share-ticket" style="flex: 1;">${btnShareText}</button>
     `;
   } else if (data.verdict === 'dilemma_duel') {
@@ -74,7 +75,7 @@ export function renderTicket(data) {
     actionButtons = `
       <button onclick="acceptMeal('${dishTitle}')" class="btn-eat">${getCopy('ticket.actions.accept_duel', '接受对决，去吃！')}</button>
       <button type="button" onclick="openShareModal()" class="btn-share-ticket">${btnShareText}</button>
-      <button onclick="openDuelModal()" class="btn-revoke" style="color: var(--broth-gold); border-color: var(--broth-gold);">${getCopy('ticket.actions.view_duel', '查看对决轮盘')}</button>
+      <button onclick="openDuelModal()" class="btn-revoke" style="color: #FAD37C; border-color: #A98643;">${getCopy('ticket.actions.view_duel', '查看对决轮盘')}</button>
     `;
   }
 
@@ -86,11 +87,11 @@ export function renderTicket(data) {
       .join('  |  ');
     probRows = `
       <div class="prob-breakdown">
-        <div style="display: flex; justify-content: space-between; font-weight: 700; color: var(--steel-dark);">
+        <div class="prob-top-row">
           <span>${getCopy('ticket.labels.confidence', 'System 1 校准置信度')}</span>
           <span>${(data.confidence*100).toFixed(0)}%</span>
         </div>
-        <div style="font-size: 10px; color: var(--ink-muted); line-height: 1.3;">
+        <div class="prob-dist-row">
           ${getCopy('ticket.labels.distribution', '候选分布:')} ${topPairs}
         </div>
       </div>
@@ -99,51 +100,57 @@ export function renderTicket(data) {
 
   stage.innerHTML = `
     <div class="ticket-assembly">
-      <div class="ticket-paper-card">
-        <div class="ticket-paper">
-          ${stampMarkup}
-          <div class="ticket-header">
-            <div class="ticket-brand">${getCopy('ticket.header_brand', '吃什么 · 专属餐券')}</div>
-            <div class="ticket-time">${timeStr}</div>
-          </div>
-          <div class="ticket-verdict-box">
-            <div class="verdict-dish">${dishTitle}</div>
-            ${data.alternatives && data.alternatives.length > 0 ? `<div class="verdict-alt">${getCopy('ticket.labels.alternatives_prefix', '备选:')} ${data.alternatives.join('、')}</div>` : ''}
-          </div>
-          <div class="ticket-quote">“${data.message}”</div>
-          ${probRows}
-          <div class="receipt-footer-section">
-            <div class="receipt-qr-row">
-              <div class="receipt-qr-box">${qrSvg}</div>
-              <div class="receipt-qr-meta">
-                <div class="receipt-serial">${getCopy('ticket.labels.serial_prefix', 'NO. ')}${serialNo}</div>
-                <div class="receipt-qr-title">${getCopy('ticket.labels.qr_title', '扫码核验 · 查看同款决策')}</div>
-                <div class="receipt-qr-sub">${getCopy('ticket.labels.qr_sub', '吃什么 · 随性就餐决策机')}</div>
-                <div class="receipt-engine-tag">${getCopy('ticket.labels.qr_tag', 'SYSTEM 1 MODEL PROBABILISTIC PICK')}</div>
-              </div>
+      <div class="ticket-paper-card dispensing">
+        <article class="diner-ticket">
+          <div class="diner-inner-frame">
+            ${stampMarkup}
+            <div class="ticket-header">
+              <div class="ticket-brand">${getCopy('ticket.header_brand', '吃了么 · 冰室点餐联单')}</div>
+              <div class="ticket-time">${timeStr}</div>
             </div>
-            <div class="receipt-notice">${getCopy('ticket.labels.notice', '※ 凭此券准时就餐 · 建议趁热享用 ※')}</div>
+            <div class="ticket-verdict-box">
+              <div class="verdict-dish">${dishTitle}</div>
+              ${data.alternatives && data.alternatives.length > 0 ? `<div class="verdict-alt">${getCopy('ticket.labels.alternatives_prefix', '备选:')} ${data.alternatives.join('、')}</div>` : ''}
+            </div>
+            <div class="ticket-quote">“${data.message}”</div>
+            ${probRows}
+            <div class="receipt-footer-section">
+              <div class="receipt-qr-row">
+                <div class="receipt-qr-box">${qrSvg}</div>
+                <div class="receipt-qr-meta">
+                  <div class="receipt-serial">${getCopy('ticket.labels.serial_prefix', 'NO. ')}${serialNo}</div>
+                  <div class="receipt-qr-title">${getCopy('ticket.labels.qr_title', '扫码核验 · 查看同款决策')}</div>
+                  <div class="receipt-qr-sub">${getCopy('ticket.labels.qr_sub', '吃了么 · 随性就餐决策机')}</div>
+                  <div class="receipt-engine-tag">${getCopy('ticket.labels.qr_tag', 'SYSTEM 1 MODEL PROBABILISTIC PICK')}</div>
+                </div>
+              </div>
+              <div class="receipt-notice">${getCopy('ticket.labels.notice', '※ 凭此券准时就餐 · 建议趁热享用 ※')}</div>
+            </div>
           </div>
-        </div>
-        <svg class="ticket-zigzag-svg" height="10">
+        </article>
+        <svg class="tear-edge" viewBox="0 0 400 10" preserveAspectRatio="none" aria-hidden="true">
           <defs>
+            <linearGradient id="buffTicketGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#E5D9BB"/>
+              <stop offset="8%" stop-color="#FBF5E6"/>
+              <stop offset="50%" stop-color="#FFFDF4"/>
+              <stop offset="92%" stop-color="#FBF5E6"/>
+              <stop offset="100%" stop-color="#E3D6B6"/>
+            </linearGradient>
             <pattern id="sawtooth-pattern" width="16" height="10" patternUnits="userSpaceOnUse">
-              <polygon points="0,0 8,8 16,0" fill="#FFFFFF"/>
-              <polyline points="0,0 8,8 16,0" fill="none" stroke="#1E2721" stroke-width="2"/>
+              <polygon points="0,0 8,9 16,0" fill="url(#buffTicketGrad)"/>
             </pattern>
           </defs>
-          <rect width="100%" height="2" fill="#FFFFFF"/>
-          <rect width="100%" height="10" fill="url(#sawtooth-pattern)"/>
+          <rect width="400" height="10" fill="url(#sawtooth-pattern)"/>
         </svg>
       </div>
-      <div class="ticket-controls">
+      <div class="ticket-controls key-tray">
         ${actionButtons}
       </div>
     </div>
   `;
 
   playStampSound();
-  updateStatusBadges();
   updateStatusBadges();
 }
 
@@ -154,6 +161,7 @@ export function acceptMeal(name) {
   document.getElementById('ticket-stage')?.classList.add('hidden');
   const cravingInput = document.getElementById('craving-input');
   if (cravingInput) cravingInput.value = '';
+  syncQuickTagsWithInput();
   updateStatusBadges();
 }
 
@@ -224,13 +232,13 @@ export async function saveShareImage() {
   const shareUrl = `${window.location.origin}${window.location.pathname}?share=1&dish=${encodeURIComponent(dish)}`;
 
   const stampMap = {
-    decisive_pick: { text: getCopy('ticket.stamps.decisive', '拍板落定'), color: '#D73318' },
-    soft_pick: { text: getCopy('ticket.stamps.soft', '倾向建议'), color: '#C27911' },
-    impasse: { text: getCopy('ticket.stamps.impasse', '神仙难救'), color: '#1F2937' },
-    indifference: { text: getCopy('ticket.stamps.indifference', '盲盒邀约'), color: '#C27911' },
-    dilemma_duel: { text: '势均力敌', color: '#B45309' }
+    decisive_pick: { text: getCopy('ticket.stamps.decisive', '拍板落定'), color: '#B8271B' },
+    soft_pick: { text: getCopy('ticket.stamps.soft', '倾向建议'), color: '#9E6D18' },
+    impasse: { text: getCopy('ticket.stamps.impasse', '神仙难救'), color: '#3E3328' },
+    indifference: { text: getCopy('ticket.stamps.indifference', '盲盒邀约'), color: '#9E6D18' },
+    dilemma_duel: { text: '势均力敌', color: '#A85B10' }
   };
-  const stamp = stampMap[verdict] || { text: '拍板落定', color: '#D73318' };
+  const stamp = stampMap[verdict] || { text: '拍板落定', color: '#B8271B' };
 
   // Load logo icon
   const logoImg = new Image();
@@ -297,78 +305,83 @@ export async function saveShareImage() {
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
 
-  // Background tile
-  ctx.fillStyle = '#D1DCD6';
+  // Background: Dark bottle-green enamel + aged satin brass double trim
+  ctx.fillStyle = '#132B22';
   ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#A98643';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, w - 4, h - 4);
 
   // 1. TOP MACHINE HEADER
-  ctx.fillStyle = '#243028';
-  ctx.fillRect(0, 0, w, 56);
-  ctx.fillStyle = '#1E2721';
-  ctx.fillRect(0, 54, w, 2);
+  ctx.fillStyle = '#0B1611';
+  ctx.fillRect(4, 4, w - 8, 52);
+  ctx.fillStyle = '#A98643';
+  ctx.fillRect(4, 55, w - 8, 1.5);
 
   if (logoImg.complete && logoImg.naturalWidth > 0) {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(36, 28, 14, 0, Math.PI * 2);
+    ctx.arc(36, 30, 14, 0, Math.PI * 2);
     ctx.clip();
-    ctx.drawImage(logoImg, 22, 14, 28, 28);
+    ctx.drawImage(logoImg, 22, 16, 28, 28);
     ctx.restore();
   }
 
-  // Title "吃什么"
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 18px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+  // Title "吃了么"
+  ctx.fillStyle = '#D8B979';
+  ctx.font = '900 18px "Songti SC", "Noto Serif SC", Georgia, serif';
   ctx.textAlign = 'left';
-  ctx.fillText(getCopy('brand.name', '吃什么'), 60, 34);
+  ctx.fillText(getCopy('brand.name', '吃了么'), 60, 36);
 
-  // Subtitle (No repeated "吃什么")
+  // Subtitle
   ctx.font = '11px sans-serif';
-  ctx.fillStyle = '#9CA3AF';
-  ctx.fillText(getCopy('brand.poster_subtitle', '随性就餐决策 · SYSTEM 1 MODEL'), 125, 33);
+  ctx.fillStyle = '#B49C6D';
+  ctx.fillText(getCopy('brand.poster_subtitle', '随性就餐决策 · SYSTEM 1 MODEL'), 125, 35);
 
-  // 2. CRAVING INPUT ZONE (诉求投币口)
-  ctx.fillStyle = '#1A241E';
-  ctx.font = '800 11.5px sans-serif';
+  // 2. CRAVING INPUT ZONE (诉求点菜单)
+  ctx.fillStyle = '#D8B979';
+  ctx.font = '800 11.5px "Songti SC", "Noto Serif SC", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(getCopy('input.label', '诉求投币口'), 24, cravingBoxY + 13);
+  ctx.fillText(getCopy('input.label', '诉求点菜单'), 24, cravingBoxY + 13);
 
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#FBF5E6';
   ctx.beginPath();
-  ctx.roundRect(24, cravingBoxY + 20, cardW, cravingH, 6);
+  ctx.roundRect(24, cravingBoxY + 20, cardW, cravingH, 5);
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#1E2721';
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(158, 48, 36, 0.55)';
   ctx.stroke();
 
-  ctx.fillStyle = '#141A16';
+  ctx.fillStyle = '#231911';
   ctx.font = 'bold 12px sans-serif';
   ctx.fillText(displayCraving, 36, cravingBoxY + 48);
 
-  // 3. DISPENSER SLIT (出票导槽: 充足间距，绝不压边)
+  // 3. DISPENSER SLIT (出单导槽)
   ctx.textAlign = 'center';
-  ctx.font = '800 9.5px sans-serif';
-  ctx.fillStyle = '#59675F';
-  ctx.fillText(getCopy('input.dispenser_slot', '▼ 出票导槽 ▼'), w / 2, labelY);
+  ctx.font = '800 9.5px "Songti SC", "Noto Serif SC", sans-serif';
+  ctx.fillStyle = '#B49C6D';
+  ctx.fillText(getCopy('input.dispenser_slot', '▼ 出 单 导 槽 ▼'), w / 2, labelY);
 
-  ctx.fillStyle = '#1E2721';
+  ctx.fillStyle = '#040705';
   ctx.beginPath();
-  ctx.roundRect(36, slitY, w - 72, 8, 4);
+  ctx.roundRect(36, slitY, w - 72, 9, 4);
   ctx.fill();
+  ctx.fillStyle = '#A98643';
+  ctx.fillRect(38, slitY, w - 76, 4);
 
-  // 4. THERMAL RECEIPT TICKET (Dynamic tight card!)
+  // 4. VINTAGE DINER ORDER SLIP
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
   ctx.beginPath();
-  ctx.roundRect(cardX + 4, cardY + 6, cardW, cardH, [6, 6, 0, 0]);
+  ctx.roundRect(cardX + 4, cardY + 6, cardW, cardH, [4, 4, 0, 0]);
   ctx.fill();
   ctx.restore();
 
   ctx.beginPath();
-  ctx.moveTo(cardX, cardY + 6);
-  ctx.arcTo(cardX, cardY, cardX + 6, cardY, 6);
-  ctx.lineTo(cardX + cardW - 6, cardY);
-  ctx.arcTo(cardX + cardW, cardY, cardX + cardW, cardY + 6, 6);
+  ctx.moveTo(cardX, cardY + 4);
+  ctx.arcTo(cardX, cardY, cardX + 4, cardY, 4);
+  ctx.lineTo(cardX + cardW - 4, cardY);
+  ctx.arcTo(cardX + cardW, cardY, cardX + cardW, cardY + 4, 4);
   ctx.lineTo(cardX + cardW, cardY + cardH);
 
   const teeth = Math.round(cardW / toothW);
@@ -378,79 +391,86 @@ export async function saveShareImage() {
     ctx.lineTo(rx, cardY + cardH + toothH);
     ctx.lineTo(lx, cardY + cardH);
   }
-  ctx.lineTo(cardX, cardY + 6);
+  ctx.lineTo(cardX, cardY + 4);
   ctx.closePath();
 
-  // Pure White Ticket Fill!
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#FBF5E6';
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#1E2721';
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = '#C2B290';
   ctx.stroke();
+
+  // Inner double-line red diner frame
+  ctx.strokeStyle = 'rgba(158, 48, 36, 0.55)';
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(cardX + 9, cardY + 9, cardW - 18, cardH - 16);
 
   // Stamp Seal
   ctx.save();
-  ctx.translate(cardX + cardW - 55, cardY + 36);
+  ctx.translate(cardX + cardW - 58, cardY + 36);
   ctx.rotate(-7 * Math.PI / 180);
   ctx.strokeStyle = stamp.color;
   ctx.lineWidth = 2.2;
   ctx.strokeRect(-42, -14, 84, 28);
   ctx.fillStyle = stamp.color;
-  ctx.font = 'bold 13px sans-serif';
+  ctx.font = 'bold 13px "Songti SC", "Noto Serif SC", serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(stamp.text, 0, 0);
   ctx.restore();
 
   // Header & Time
-  ctx.fillStyle = '#6B7280';
-  ctx.font = 'bold 11px sans-serif';
+  ctx.fillStyle = '#8C261B';
+  ctx.font = 'bold 11.5px "Songti SC", "Noto Serif SC", serif';
   ctx.textAlign = 'center';
-  ctx.fillText(getCopy('ticket.header_brand', '吃什么 · 专属餐券'), cardX + cardW / 2, cardY + 28);
+  ctx.fillText(getCopy('ticket.header_brand', '吃了么 · 冰室点餐联单'), cardX + cardW / 2, cardY + 28);
   ctx.font = '10px monospace';
-  ctx.fillStyle = '#59675F';
+  ctx.fillStyle = '#806B51';
   ctx.fillText(timeStr, cardX + cardW / 2, headerTimeY);
 
   // Dashed line
-  ctx.strokeStyle = '#D1D5DB';
+  ctx.strokeStyle = 'rgba(140, 108, 68, 0.45)';
   ctx.setLineDash([3, 3]);
   ctx.beginPath();
-  ctx.moveTo(cardX + 16, cardY + 56);
-  ctx.lineTo(cardX + cardW - 16, cardY + 56);
+  ctx.moveTo(cardX + 18, cardY + 56);
+  ctx.lineTo(cardX + cardW - 18, cardY + 56);
   ctx.stroke();
   ctx.setLineDash([]);
 
   // Dish Title
-  ctx.fillStyle = '#141A16';
-  ctx.font = '900 28px sans-serif';
+  ctx.fillStyle = '#231911';
+  ctx.font = '900 28px "Songti SC", "Noto Serif SC", Georgia, serif';
   ctx.fillText(dish, cardX + cardW / 2, dishY);
 
   // Alternatives
   if (alts.length > 0) {
-    ctx.fillStyle = '#59675F';
+    ctx.fillStyle = '#6B5842';
     ctx.font = '12px sans-serif';
     ctx.fillText(`${getCopy('ticket.labels.alternatives_prefix', '备选:')} ${alts.join('、')}`, cardX + cardW / 2, cardY + 120);
   }
 
-  // Quote Box
-  ctx.fillStyle = '#F9FAFB';
-  ctx.fillRect(cardX + 16, quoteY, cardW - 32, quoteH);
-  ctx.fillStyle = '#374151';
+  // Quote Box (clean flat tinted inset, no left bar)
+  ctx.fillStyle = 'rgba(168, 134, 82, 0.12)';
+  ctx.fillRect(cardX + 18, quoteY, cardW - 36, quoteH);
+  ctx.fillStyle = '#3B2B1C';
   ctx.font = '12px sans-serif';
   ctx.textAlign = 'center';
   const displayMsg = msg.length > 24 ? msg.slice(0, 24) + '...' : msg;
   ctx.fillText(`“${displayMsg}”`, cardX + cardW / 2, quoteY + 25);
 
   // Confidence Box
-  ctx.fillStyle = '#F3F4F6';
-  ctx.fillRect(cardX + 16, confY, cardW - 32, confBoxH);
-  ctx.strokeStyle = '#D1D5DB';
-  ctx.setLineDash([3, 3]);
-  ctx.strokeRect(cardX + 16, confY, cardW - 32, confBoxH);
+  ctx.strokeStyle = 'rgba(140, 108, 68, 0.48)';
+  ctx.setLineDash([2, 2]);
+  ctx.beginPath();
+  ctx.moveTo(cardX + 18, confY);
+  ctx.lineTo(cardX + cardW - 18, confY);
+  ctx.moveTo(cardX + 18, confY + confBoxH);
+  ctx.lineTo(cardX + cardW - 18, confY + confBoxH);
+  ctx.stroke();
   ctx.setLineDash([]);
 
   ctx.font = 'bold 11px monospace';
-  ctx.fillStyle = '#1A241E';
+  ctx.fillStyle = '#362516';
   ctx.textAlign = 'left';
   const confLabel = getCopy('ticket.labels.confidence', 'System 1 校准置信度');
   ctx.fillText(confLabel, cardX + 26, confY + 18);
@@ -459,25 +479,15 @@ export async function saveShareImage() {
 
   ctx.textAlign = 'left';
   ctx.font = '10px sans-serif';
-  ctx.fillStyle = '#59675F';
+  ctx.fillStyle = '#6B5740';
   const distPrefix = getCopy('ticket.labels.distribution', '候选分布:');
   ctx.fillText(`${distPrefix} ${topPairsStr || '置信决策'}`, cardX + 26, confY + 36);
 
-  // Divider
-  ctx.strokeStyle = '#D1D5DB';
-  ctx.setLineDash([3, 3]);
-  ctx.beginPath();
-  ctx.moveTo(cardX + 16, divY);
-  ctx.lineTo(cardX + cardW - 16, divY);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
   // QR Code & Meta Section (Crisp 88px QR)
-
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#FFFDF5';
   ctx.fillRect(qrX, qrBoxY, qrSize, qrSize);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#1E2721';
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = '#967B52';
   ctx.strokeRect(qrX, qrBoxY, qrSize, qrSize);
 
   try {
@@ -492,9 +502,9 @@ export async function saveShareImage() {
       for (let c = 0; c < mLen; c++) {
         const idx = (r * mLen + c) * 4;
         const dark = matrix[r][c];
-        imgData.data[idx] = dark ? 20 : 255;
-        imgData.data[idx + 1] = dark ? 26 : 255;
-        imgData.data[idx + 2] = dark ? 22 : 255;
+        imgData.data[idx] = dark ? 35 : 255;
+        imgData.data[idx + 1] = dark ? 25 : 253;
+        imgData.data[idx + 2] = dark ? 17 : 245;
         imgData.data[idx + 3] = 255;
       }
     }
@@ -512,25 +522,25 @@ export async function saveShareImage() {
   const metaX = qrX + qrSize + 14;
   ctx.textAlign = 'left';
   ctx.font = 'bold 10px monospace';
-  ctx.fillStyle = '#1A241E';
+  ctx.fillStyle = '#422F1C';
   ctx.fillText(`${getCopy('ticket.labels.serial_prefix', 'NO. ')}${serialNo}`, metaX, qrBoxY + 18);
 
   ctx.font = 'bold 11px sans-serif';
-  ctx.fillStyle = '#1A241E';
+  ctx.fillStyle = '#4D3722';
   ctx.fillText(getCopy('ticket.labels.qr_title', '扫码核验 · 查看同款决策'), metaX, qrBoxY + 38);
 
   ctx.font = '10px sans-serif';
-  ctx.fillStyle = '#59675F';
-  ctx.fillText(getCopy('ticket.labels.qr_sub', '吃什么 · 随性就餐决策机'), metaX, qrBoxY + 54);
+  ctx.fillStyle = '#826B50';
+  ctx.fillText(getCopy('ticket.labels.qr_sub', '吃了么 · 随性就餐决策机'), metaX, qrBoxY + 54);
 
   ctx.font = 'bold 8.5px monospace';
-  ctx.fillStyle = '#C27911';
+  ctx.fillStyle = '#9A722E';
   ctx.fillText(getCopy('ticket.labels.qr_tag', 'SYSTEM 1 MODEL PROBABILISTIC PICK'), metaX, qrBoxY + 70);
 
   // Notice
   ctx.textAlign = 'center';
-  ctx.font = '9.5px sans-serif';
-  ctx.fillStyle = '#59675F';
+  ctx.font = '9.5px "Songti SC", "Noto Serif SC", serif';
+  ctx.fillStyle = '#8A6D4B';
   ctx.fillText(getCopy('ticket.labels.notice', '※ 凭此券准时就餐 · 建议趁热享用 ※'), cardX + cardW / 2, noticeY);
 
   const a = document.createElement('a');

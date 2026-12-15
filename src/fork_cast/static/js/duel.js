@@ -18,8 +18,10 @@ export function openDuelModal() {
   document.getElementById('btn-accept-duel')?.classList.add('hidden');
   document.getElementById('duel-winner-box')?.classList.add('hidden');
 
-  const c0 = state.duelContenders[0] || '选项 A';
-  const c1 = state.duelContenders[1] || '选项 B';
+  const pair = [state.duelContenders[0] || '选项 A', state.duelContenders[1] || '选项 B'];
+  state.duelContenders = pair;
+  const c0 = pair[0];
+  const c1 = pair[1];
   const name0 = document.getElementById('contender-name-0');
   const name1 = document.getElementById('contender-name-1');
   if (name0) name0.innerText = c0;
@@ -45,9 +47,10 @@ export function drawWheel(rotation) {
   const cx = canvas.width / 2;
   const cy = canvas.height / 2;
   const r = cx - 4;
-  const n = state.duelContenders.length || 2;
+  const pair = [state.duelContenders[0] || '选项 A', state.duelContenders[1] || '选项 B'];
+  const n = 2;
   const arc = (2 * Math.PI) / n;
-  const colors = ['#D73318', '#C27911', '#1A241E', '#0284C7'];
+  const colors = ['#B8271B', '#B5893A'];
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -60,7 +63,7 @@ export function drawWheel(rotation) {
     ctx.lineTo(cx, cy);
     ctx.fill();
 
-    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeStyle = '#FBF5E6';
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -68,20 +71,20 @@ export function drawWheel(rotation) {
     ctx.translate(cx, cy);
     ctx.rotate(angle + arc / 2);
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#FFFDF5';
     ctx.font = '900 14px sans-serif';
-    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
     ctx.shadowBlur = 4;
-    ctx.fillText(state.duelContenders[i] || `候选 ${i+1}`, r - 16, 5);
+    ctx.fillText(pair[i], r - 16, 5);
     ctx.restore();
   }
 
-  // Center Hub
+  // Aged Brass Rivet Center Hub
   ctx.beginPath();
   ctx.arc(cx, cy, 14, 0, 2 * Math.PI);
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#D8B979';
   ctx.fill();
-  ctx.strokeStyle = '#1E2721';
+  ctx.strokeStyle = '#423010';
   ctx.lineWidth = 3;
   ctx.stroke();
 }
@@ -93,9 +96,10 @@ export function spinWheel() {
 
   document.getElementById('btn-spin-duel')?.classList.add('hidden');
 
-  const targetIndex = state.duelContenders.indexOf(state.duelWinner);
+  const pair = [state.duelContenders[0] || '选项 A', state.duelContenders[1] || '选项 B'];
+  const targetIndex = pair.indexOf(state.duelWinner);
   const safeIndex = targetIndex >= 0 ? targetIndex : 0;
-  const n = state.duelContenders.length || 2;
+  const n = 2;
   const arc = (2 * Math.PI) / n;
   const targetMiddle = -Math.PI / 2 - (safeIndex * arc + arc / 2);
   const totalRotations = 6 * 2 * Math.PI;

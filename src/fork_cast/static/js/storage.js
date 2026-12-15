@@ -1,8 +1,8 @@
 // LocalStorage & State Management
 
 export const DEFAULT_PRESET_CANDIDATES = [
-  "牛肉拉面", "麦当劳", "麻辣烫", "猪脚饭",
-  "轻食沙拉", "关东煮", "黄焖鸡", "重庆小面"
+  "食堂自选快餐", "黄焖鸡米饭", "麻辣烫", "隆江猪脚饭", "兰州牛肉面",
+  "肯德基", "沙县小吃", "麻辣香锅", "麦当劳", "减脂轻食沙拉"
 ];
 
 export const state = {

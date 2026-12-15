@@ -19,7 +19,7 @@ def test_api_full_flow(tmp_path):
     # 1.1 Frontend HTML served
     r_html = client.get("/")
     assert r_html.status_code == 200
-    assert "吃什么" in r_html.text
+    assert "吃了么" in r_html.text
 
     # 1.1b Static assets served
     r_css = client.get("/static/css/style.css")
@@ -40,7 +40,7 @@ def test_api_full_flow(tmp_path):
     # 1.2 Copy API served
     r_copy = client.get("/api/copy")
     assert r_copy.status_code == 200
-    assert r_copy.json()["brand"]["name"] == "吃什么"
+    assert r_copy.json()["brand"]["name"] == "吃了么"
 
     # 1.3 Stateless BYOK decision with client candidates and key
     r_stateless = client.post("/api/decide", json={

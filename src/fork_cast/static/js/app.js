@@ -46,6 +46,8 @@ import {
   updateQuotaUI,
   updateStatusBadges,
   setHistoryHours,
+  openCustomHistoryHours,
+  saveCustomHistoryHours,
   updateHistoryHoursUI,
   switchModel,
   updateModelUI,
@@ -64,14 +66,21 @@ import {
   renderExclusions,
   removeExclusion,
   checkFirstTimeWelcome,
+  openWelcomeModal,
+  openWelcomeFromSettings,
+  selectAllWelcomePresets,
+  clearAllWelcomePresets,
+  addWelcomeCustomCandidate,
   dismissWelcomeModal,
   closeWelcomeModal,
-  applyCopy
+  applyCopy,
+  syncQuickTagsWithInput
 } from './ui.js';
 
 // Expose handlers to window to ensure 100% compatibility with inline attributes & dynamic HTML
 window.switchModel = switchModel;
 window.setHistoryHours = setHistoryHours;
+window.openCustomHistoryHours = openCustomHistoryHours;
 window.setPresetUrl = setPresetUrl;
 window.removeCandidate = removeCandidate;
 window.removeExclusion = removeExclusion;
@@ -81,6 +90,8 @@ window.refocusInput = refocusInput;
 window.renderTicket = renderTicket;
 window.openBlindBoxModal = openBlindBoxModal;
 window.openDuelModal = openDuelModal;
+window.openWelcomeModal = openWelcomeModal;
+window.openWelcomeFromSettings = openWelcomeFromSettings;
 window.closeWelcomeModal = closeWelcomeModal;
 window.dismissWelcomeModal = dismissWelcomeModal;
 window.openShareModal = openShareModal;
@@ -116,6 +127,8 @@ async function submitDecision() {
   const btnText = document.getElementById('btn-decide-text');
   if (btn) btn.disabled = true;
   const loadingText = getCopy('input.slap_loading', '正在调动 System 1 决策模型...');
+  if (btnText) btnText.innerText = loadingText;
+  const idleButtonText = getCopy('input.slap_button', '拍 板 落 单');
   const devId = getOrCreateDeviceId();
 
   let data;
@@ -141,7 +154,7 @@ async function submitDecision() {
       showToast(errMsg);
       openSettingsModal();
       if (btn) btn.disabled = false;
-      if (btnText) btnText.innerText = '拍 板 决 策';
+      if (btnText) btnText.innerText = idleButtonText;
       return;
     }
 
@@ -152,7 +165,7 @@ async function submitDecision() {
     data = await res.json();
   } catch (err) {
     if (btn) btn.disabled = false;
-    if (btnText) btnText.innerText = '拍 板 决 策';
+    if (btnText) btnText.innerText = idleButtonText;
     showToast('请求失败，请检查网络与设置');
     return;
   }
@@ -164,12 +177,21 @@ async function submitDecision() {
   }
   state.lastDecisionResult = data;
   if (btn) btn.disabled = false;
-  if (btnText) btnText.innerText = '拍 板 决 策';
+  if (btnText) btnText.innerText = idleButtonText;
 
   try {
     if (data.verdict === 'dilemma_duel') {
-      state.duelContenders = data.alternatives && data.alternatives.length >= 2 ? data.alternatives : [data.primary];
-      state.duelWinner = data.primary;
+      const rawAlts = Array.isArray(data.alternatives) ? data.alternatives.filter(Boolean) : [];
+      let pair = rawAlts.slice(0, 2);
+      if (pair.length === 2 && data.primary && !pair.includes(data.primary)) {
+        pair = [pair[0], data.primary];
+      } else if (pair.length < 2) {
+        const first = data.primary || pair[0] || '选项 A';
+        const second = pair.find(c => c !== first) || '选项 B';
+        pair = [first, second];
+      }
+      state.duelContenders = pair;
+      state.duelWinner = pair.includes(data.primary) ? data.primary : pair[0];
       openDuelModal();
     } else {
       renderTicket(data);
@@ -227,6 +249,18 @@ function initEventListeners() {
   document.getElementById('new-candidate-name')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') addCandidate();
   });
+  document.getElementById('cfg-history-hours')?.addEventListener('change', (e) => {
+    saveCustomHistoryHours(e.target.value);
+  });
+  document.getElementById('welcome-select-all')?.addEventListener('click', selectAllWelcomePresets);
+  document.getElementById('welcome-clear-all')?.addEventListener('click', clearAllWelcomePresets);
+  document.getElementById('btn-welcome-add-custom')?.addEventListener('click', addWelcomeCustomCandidate);
+  document.getElementById('welcome-custom-name')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addWelcomeCustomCandidate();
+    }
+  });
   document.getElementById('btn-reset-preset-candidates')?.addEventListener('click', resetPresetCandidates);
   document.getElementById('btn-clear-history')?.addEventListener('click', clearLocalHistory);
   document.getElementById('btn-export-data')?.addEventListener('click', exportBackupData);
@@ -245,7 +279,9 @@ function initEventListeners() {
 
   // Decide button & hotkey
   document.getElementById('btn-decide')?.addEventListener('click', submitDecision);
-  document.getElementById('craving-input')?.addEventListener('keydown', (e) => {
+  const cravingInputEl = document.getElementById('craving-input');
+  cravingInputEl?.addEventListener('input', syncQuickTagsWithInput);
+  cravingInputEl?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       submitDecision();
     }

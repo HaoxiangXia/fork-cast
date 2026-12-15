@@ -17,37 +17,146 @@ export function showToast(msg, duration = 2600) {
   setTimeout(() => toast.classList.remove('show'), duration);
 }
 
+function createFlapHalf(halfClass, text) {
+  const half = document.createElement('span');
+  half.className = `flap-half ${halfClass}`;
+  const inner = document.createElement('span');
+  inner.className = 'flap-half-inner';
+  inner.textContent = text;
+  half.appendChild(inner);
+  return half;
+}
+
+function setFlapValue(numEl, nextVal) {
+  if (!numEl) return;
+  const strVal = String(nextVal);
+  const card = numEl.closest('.flap-card');
+  if (!card) {
+    if (numEl.textContent !== strVal) numEl.textContent = strVal;
+    return;
+  }
+
+  if (!card.dataset.flapReady) {
+    numEl.textContent = strVal;
+    card.dataset.flapReady = '1';
+    return;
+  }
+
+  const prevVal = numEl.textContent;
+  if (prevVal === strVal) return;
+
+  numEl.textContent = strVal;
+
+  const reduceMotion = typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (document.hidden || reduceMotion) {
+    if (card._flapTimer) {
+      clearTimeout(card._flapTimer);
+      card._flapTimer = null;
+    }
+    card.querySelector('.flap-anim-layer')?.remove();
+    card.classList.remove('is-flipping');
+    return;
+  }
+
+  if (card._flapTimer) {
+    clearTimeout(card._flapTimer);
+    card._flapTimer = null;
+  }
+  card.querySelector('.flap-anim-layer')?.remove();
+
+  const layer = document.createElement('span');
+  layer.className = 'flap-anim-layer';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.appendChild(createFlapHalf('flap-static-top', strVal));
+  layer.appendChild(createFlapHalf('flap-static-bot', prevVal));
+  layer.appendChild(createFlapHalf('flap-leaf-top', prevVal));
+  layer.appendChild(createFlapHalf('flap-leaf-bot', strVal));
+
+  card.classList.add('is-flipping');
+  card.appendChild(layer);
+
+  card._flapTimer = setTimeout(() => {
+    layer.remove();
+    card.classList.remove('is-flipping');
+    card._flapTimer = null;
+  }, 360);
+}
+
 export function updateClock() {
   const now = new Date();
-  const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-  const w = weekdays[now.getDay()];
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
   const h = String(now.getHours()).padStart(2, '0');
   const m = String(now.getMinutes()).padStart(2, '0');
-  const el = document.getElementById('live-clock');
-  if (el) el.innerText = `${w} ${h}:${m}`;
+  const s = String(now.getSeconds()).padStart(2, '0');
+
+  const pairs = [
+    ['live-clock-month', month],
+    ['live-clock-day', day],
+    ['live-clock-hour', h],
+    ['live-clock-min', m],
+    ['live-clock-sec', s]
+  ];
+  let updatedAny = false;
+  for (const [id, val] of pairs) {
+    const el = document.getElementById(id);
+    if (el) {
+      setFlapValue(el, val);
+      updatedAny = true;
+    }
+  }
+  if (!updatedAny) {
+    const el = document.getElementById('live-clock');
+    if (el) el.innerText = `${month}月${day}日 ${h}:${m}:${s}`;
+  }
 }
 
 export function updateQuotaUI() {
   const quotaTag = document.getElementById('quota-tag');
   const keyIndicator = document.getElementById('key-status-indicator');
   if (state.currentApiKey) {
-    if (quotaTag) quotaTag.innerText = '个人 Key (无限制)';
+    if (quotaTag) {
+      if (quotaTag.dataset.mode !== 'byok') {
+        quotaTag.dataset.mode = 'byok';
+        quotaTag.innerHTML = `
+          <span class="flap-label">私有算力</span>
+          <span class="flap-card emerald"><span class="flap-num">无限</span><span class="flap-seam"></span></span>
+        `;
+      }
+    }
     if (keyIndicator) {
       keyIndicator.innerText = '● 个人算力（无限制）';
-      keyIndicator.style.color = '#16A34A';
+      keyIndicator.style.color = '#1B6841';
     }
     return;
   }
   if (quotaTag) {
-    quotaTag.innerText = `今日免费: ${state.currentQuotaRemaining}/${state.currentQuotaLimit}`;
+    const remStr = String(Math.max(0, state.currentQuotaRemaining)).padStart(2, '0');
+    const limStr = String(Math.max(0, state.currentQuotaLimit)).padStart(2, '0');
+    let remEl = document.getElementById('quota-rem-num');
+    let limEl = document.getElementById('quota-lim-num');
+    if (quotaTag.dataset.mode !== 'public' || !remEl || !limEl) {
+      quotaTag.dataset.mode = 'public';
+      quotaTag.innerHTML = `
+        <span class="flap-label">今日免费</span>
+        <span class="flap-card amber"><span id="quota-rem-num" class="flap-num">${remStr}</span><span class="flap-seam"></span></span>
+        <span class="flap-label">/</span>
+        <span class="flap-card amber"><span id="quota-lim-num" class="flap-num">${limStr}</span><span class="flap-seam"></span></span>
+      `;
+      remEl = document.getElementById('quota-rem-num');
+      limEl = document.getElementById('quota-lim-num');
+    }
+    setFlapValue(remEl, remStr);
+    setFlapValue(limEl, limStr);
   }
   if (keyIndicator) {
     if (state.currentQuotaRemaining > 0) {
       keyIndicator.innerText = `● 公共免费额度 (${state.currentQuotaRemaining}/${state.currentQuotaLimit})`;
-      keyIndicator.style.color = '#16A34A';
+      keyIndicator.style.color = '#1B6841';
     } else {
       keyIndicator.innerText = '○ 免费额度已用尽 (待填Key)';
-      keyIndicator.style.color = '#DC2626';
+      keyIndicator.style.color = '#B8271B';
     }
   }
 }
@@ -78,20 +187,57 @@ export function updateStatusBadges() {
 }
 
 export function setHistoryHours(hours) {
-  state.currentHistoryHours = parseInt(hours, 10) || 48;
+  const parsed = parseInt(hours, 10);
+  const clamped = Number.isFinite(parsed) ? Math.max(1, Math.min(8760, parsed)) : 48;
+  state.currentHistoryHours = clamped;
   localStorage.setItem('chilema_history_hours', state.currentHistoryHours);
-  updateHistoryHoursUI();
+  updateHistoryHoursUI(false);
   updateStatusBadges();
-  showToast(`已设置防腻回溯窗口为 ${state.currentHistoryHours} 小时`);
+  showToast(`已设置防腻回溯窗口为 ${state.currentHistoryHours} hour`);
 }
 
-export function updateHistoryHoursUI() {
+export function openCustomHistoryHours() {
+  updateHistoryHoursUI(true);
+  const input = document.getElementById('cfg-history-hours');
+  if (input) {
+    input.value = String(state.currentHistoryHours);
+    input.focus();
+  }
+}
+
+export function saveCustomHistoryHours(rawVal) {
+  const parsed = parseInt(rawVal, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return;
+  const clamped = Math.max(1, Math.min(8760, parsed));
+  state.currentHistoryHours = clamped;
+  localStorage.setItem('chilema_history_hours', state.currentHistoryHours);
   const ind = document.getElementById('history-hours-indicator');
-  if (ind) ind.innerText = `${state.currentHistoryHours} 小时`;
-  document.querySelectorAll('.history-chip').forEach(chip => {
-    const h = parseInt(chip.getAttribute('data-hours'), 10);
-    chip.classList.toggle('active', h === state.currentHistoryHours);
+  if (ind) ind.innerText = `${state.currentHistoryHours} hour`;
+  updateStatusBadges();
+}
+
+export function updateHistoryHoursUI(forceCustomOpen = null) {
+  const ind = document.getElementById('history-hours-indicator');
+  if (ind) ind.innerText = `${state.currentHistoryHours} hour`;
+  const isPreset = [24, 48, 72, 168].includes(state.currentHistoryHours);
+  const showCustom = forceCustomOpen !== null ? forceCustomOpen : !isPreset;
+  document.querySelectorAll('.history-chip[data-hours]').forEach(chip => {
+    const raw = chip.getAttribute('data-hours');
+    if (raw === 'custom') {
+      chip.classList.toggle('active', showCustom);
+    } else {
+      const h = parseInt(raw, 10);
+      chip.classList.toggle('active', !showCustom && h === state.currentHistoryHours);
+    }
   });
+  const customBox = document.getElementById('custom-history-box');
+  const customInput = document.getElementById('cfg-history-hours');
+  if (customBox) {
+    customBox.classList.toggle('hidden', !showCustom);
+  }
+  if (customInput && showCustom) {
+    customInput.value = String(state.currentHistoryHours);
+  }
 }
 
 export function switchModel(model) {
@@ -105,6 +251,39 @@ export function switchModel(model) {
     modelName = 'Liquid D1';
   }
   showToast(`已切换至 ${modelName} 决策内核`);
+}
+
+const GATEWAY_DEFAULT_URL = 'https://eat.march7th.codes';
+const GATEWAY_PRESETS = [
+  { id: 'default', label: '默认 (eat.march7th.codes)', url: GATEWAY_DEFAULT_URL },
+  { id: 'jev', label: 'Jev', url: 'https://api.typesafe.ai' },
+  { id: 'gemini', label: 'Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/decisions' },
+  { id: 'd1', label: 'D1', url: 'https://api.liquid.ai/decisions' },
+  { id: 'custom', label: '自定义', url: null }
+];
+
+function detectGatewayPresetId(rawUrl) {
+  const clean = (rawUrl || '').trim().replace(/\/+$/, '').toLowerCase();
+  if (!clean || clean === GATEWAY_DEFAULT_URL.toLowerCase()) return 'default';
+  const match = GATEWAY_PRESETS.find(p => p.url && p.url.toLowerCase() === clean);
+  return match ? match.id : 'custom';
+}
+
+export function renderGatewayPresets(activePresetId) {
+  const presetsBox = document.getElementById('gateway-presets');
+  if (!presetsBox) return;
+  const activeId = activePresetId || detectGatewayPresetId(state.currentBaseUrl);
+  presetsBox.innerHTML = GATEWAY_PRESETS.map(p => `
+    <button
+      type="button"
+      class="history-chip gateway-choice-chip${activeId === p.id ? ' active' : ''}"
+      onclick="setPresetUrl('${p.id}')"
+    >${p.label}</button>
+  `).join('');
+  const input = document.getElementById('cfg-base-url');
+  if (input) {
+    input.readOnly = activeId !== 'custom';
+  }
 }
 
 export function updateModelUI() {
@@ -128,31 +307,18 @@ export function updateModelUI() {
     }
   }
 
-  const presetsBox = document.getElementById('gateway-presets');
-  if (presetsBox) {
-    if (isGemini) {
-      presetsBox.innerHTML = `
-        <button type="button" class="quick-tag" onclick="setPresetUrl('')" style="flex: 1; text-align: center;">Google 官方直连 (默认)</button>
-        <button type="button" class="quick-tag" onclick="setPresetUrl('https://generativelanguage.googleapis.com/v1beta/decisions')" style="flex: 1; text-align: center;">Decisions 端点</button>
-      `;
-    } else if (isD1) {
-      presetsBox.innerHTML = `
-        <button type="button" class="quick-tag" onclick="setPresetUrl('')" style="flex: 1; text-align: center;">官方直连 (默认)</button>
-        <button type="button" class="quick-tag" onclick="setPresetUrl('https://api.liquid.ai/decisions')" style="flex: 1; text-align: center;">Liquid 直连</button>
-      `;
-    } else {
-      presetsBox.innerHTML = `
-        <button type="button" class="quick-tag" onclick="setPresetUrl('')" style="flex: 1; text-align: center;">官方直连 (默认)</button>
-        <button type="button" class="quick-tag" onclick="setPresetUrl('https://ai-gateway.vercel.sh/typesafe')" style="flex: 1; text-align: center;">Vercel 网关</button>
-      `;
-    }
+  renderGatewayPresets();
+
+  const container = document.getElementById('quick-tags-container');
+  if (container && container.children.length === 0) {
+    renderQuickTags(state.appCopy?.input?.quick_tags);
   }
 
-  renderFooter(getCopy('brand.footer', '吃什么 · 随性就餐决策 · SYSTEM 1 MODEL'));
+  renderFooter(getCopy('brand.footer', '吃了么 · 随性就餐决策 · SYSTEM 1 MODEL'));
 }
 
 export function renderFooter(tagline) {
-  const text = tagline || getCopy('brand.footer', '吃什么 · 随性就餐决策 · SYSTEM 1 MODEL');
+  const text = tagline || getCopy('brand.footer', '吃了么 · 随性就餐决策 · SYSTEM 1 MODEL');
   const taglineEl = document.getElementById('footer-tagline');
   if (taglineEl) {
     taglineEl.textContent = text;
@@ -171,7 +337,9 @@ export function openSettingsModal() {
   const apiKeyEl = document.getElementById('cfg-api-key');
   const baseUrlEl = document.getElementById('cfg-base-url');
   if (apiKeyEl) apiKeyEl.value = state.currentApiKey;
-  if (baseUrlEl) baseUrlEl.value = state.currentBaseUrl;
+  if (baseUrlEl) {
+    baseUrlEl.value = state.currentBaseUrl ? state.currentBaseUrl : GATEWAY_DEFAULT_URL;
+  }
   updateModelUI();
   updateHistoryHoursUI();
   renderCandidateChips();
@@ -182,8 +350,15 @@ export function openSettingsModal() {
 export function saveSettingsInputs() {
   const apiKeyEl = document.getElementById('cfg-api-key');
   const baseUrlEl = document.getElementById('cfg-base-url');
+  const customHourEl = document.getElementById('cfg-history-hours');
   if (apiKeyEl) state.currentApiKey = apiKeyEl.value.trim();
-  if (baseUrlEl) state.currentBaseUrl = baseUrlEl.value.trim();
+  if (baseUrlEl) {
+    const raw = baseUrlEl.value.trim().replace(/\/+$/, '');
+    state.currentBaseUrl = raw.toLowerCase() === GATEWAY_DEFAULT_URL.toLowerCase() ? '' : raw;
+  }
+  if (customHourEl && !document.getElementById('custom-history-box')?.classList.contains('hidden')) {
+    saveCustomHistoryHours(customHourEl.value);
+  }
   saveLocalState();
 }
 
@@ -211,20 +386,32 @@ export function toggleKeyVisibility() {
   }
 }
 
-export function setPresetUrl(url) {
+export function setPresetUrl(presetOrUrl) {
   const input = document.getElementById('cfg-base-url');
-  if (input) input.value = url;
-  state.currentBaseUrl = url;
-  saveLocalState();
-  let tip = '已恢复官方直连';
-  if (url.includes('vercel')) {
-    tip = '已切换至 Vercel 网关';
-  } else if (url.includes('liquid')) {
-    tip = '已切换至 Liquid 直连网关';
-  } else if (url.includes('googleapis')) {
-    tip = '已切换至 Google Decisions 端点';
+  if (presetOrUrl === 'custom') {
+    if (input) {
+      input.readOnly = false;
+      if (input.value.trim().replace(/\/+$/, '').toLowerCase() === GATEWAY_DEFAULT_URL.toLowerCase()) {
+        input.value = '';
+      }
+      input.focus();
+    }
+    renderGatewayPresets('custom');
+    showToast('请输入自定义模型网关 URL');
+    return;
   }
-  showToast(tip);
+  const preset = GATEWAY_PRESETS.find(p => p.id === presetOrUrl);
+  const displayUrl = preset ? preset.url : presetOrUrl;
+  const storedUrl = !displayUrl || displayUrl.toLowerCase() === GATEWAY_DEFAULT_URL.toLowerCase() ? '' : displayUrl;
+  if (input) input.value = displayUrl || GATEWAY_DEFAULT_URL;
+  state.currentBaseUrl = storedUrl;
+  saveLocalState();
+  renderGatewayPresets(preset ? preset.id : detectGatewayPresetId(storedUrl));
+  if (preset?.id === 'default' || !storedUrl) {
+    showToast('已恢复默认网关 (eat.march7th.codes)');
+  } else {
+    showToast(`已切换至 ${preset ? preset.label : storedUrl} 网关`);
+  }
 }
 
 export function renderCandidateChips() {
@@ -274,7 +461,8 @@ export function resetPresetCandidates() {
   saveLocalState();
   renderCandidateChips();
   updateStatusBadges();
-  showToast('已恢复预设 8 款推荐菜单');
+  renderWelcomePool();
+  showToast('已恢复预设 10 款推荐菜单');
 }
 
 export function renderHistoryLogs() {
@@ -282,7 +470,7 @@ export function renderHistoryLogs() {
   if (!container) return;
   container.innerHTML = '';
   if (state.currentHistory.length === 0) {
-    container.innerHTML = '<div style="padding: 6px 0; color: #9CA3AF;">暂无用餐记录</div>';
+    container.innerHTML = '<div style="padding: 6px 0; color: #8A765E;">暂无用餐记录</div>';
     return;
   }
   state.currentHistory.slice(-8).reverse().forEach(h => {
@@ -290,11 +478,11 @@ export function renderHistoryLogs() {
     item.style.display = 'flex';
     item.style.justifyContent = 'space-between';
     item.style.padding = '3px 0';
-    item.style.borderBottom = '1px dashed #E5E7EB';
+    item.style.borderBottom = '1px dashed rgba(140, 108, 68, 0.3)';
     const tStr = (h.timestamp || '').slice(5, 16).replace('T', ' ');
     item.innerHTML = `
-      <span style="font-weight: 600; color: var(--steel-dark);">${h.candidate}</span>
-      <span style="font-size: 10px; color: #9CA3AF;">${tStr}</span>
+      <span style="font-weight: 700; color: var(--ink-espresso);">${h.candidate}</span>
+      <span style="font-size: 10px; color: #8A765E;">${tStr}</span>
     `;
     container.appendChild(item);
   });
@@ -319,11 +507,80 @@ export function renderExclusions() {
   }
   box.classList.remove('hidden');
   state.currentExclusions.forEach(item => {
-    const p = document.createElement('span');
-    p.className = 'excl-tag';
-    p.innerHTML = `${item} <button onclick="removeExclusion('${item}')">✕</button>`;
-    pills.appendChild(p);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'crossed-item';
+    btn.title = '点击恢复';
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = item;
+    btn.appendChild(labelSpan);
+    btn.insertAdjacentHTML('beforeend', `
+      <svg class="strike-svg" viewBox="0 0 80 14" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M2 8 Q24 5, 42 7 T78 6" fill="none" stroke="#B8271B" stroke-width="2" stroke-linecap="round"/>
+        <path d="M4 11 Q30 8, 52 10 T76 8" fill="none" stroke="#B8271B" stroke-width="1.3" stroke-linecap="round" opacity="0.85"/>
+      </svg>
+      <span class="red-x">×</span>
+    `);
+    btn.addEventListener('click', () => removeExclusion(item));
+    pills.appendChild(btn);
   });
+}
+
+const DEFAULT_QUICK_TAGS = [
+  { label: '热汤碳水', text: '今天好累，想吃热汤碳水炸弹' },
+  { label: '清淡易消化', text: '胃有点不适，吃点清淡好消化的，拒绝油炸和辣' },
+  { label: '来顿好的犒劳', text: '辛苦了来顿好的硬菜犒劳自己，预算充足有肉就行' },
+  { label: '随便都行', text: '随便来个，吃啥都行无所谓' }
+];
+
+export function syncQuickTagsWithInput() {
+  const input = document.getElementById('craving-input');
+  const currentVal = (input?.value || '').trim();
+  document.querySelectorAll('#quick-tags-container .check-item').forEach(btn => {
+    const tagText = (btn.getAttribute('data-text') || '').trim();
+    btn.classList.toggle('checked', Boolean(currentVal) && currentVal === tagText);
+  });
+}
+
+export function renderQuickTags(tags) {
+  const container = document.getElementById('quick-tags-container');
+  if (!container) return;
+  const list = Array.isArray(tags) && tags.length > 0 ? tags : DEFAULT_QUICK_TAGS;
+  container.innerHTML = '';
+  list.forEach(t => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'check-item';
+    btn.setAttribute('data-text', t.text);
+    btn.innerHTML = `
+      <span class="check-box">
+        <svg class="check-mark-svg" viewBox="0 0 20 18" aria-hidden="true">
+          <path d="M3 10.5 L7.5 14.5 Q12 8.5 18.5 2" fill="none" stroke="#B8271B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    `;
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = t.label;
+    btn.appendChild(labelSpan);
+
+    btn.addEventListener('click', () => {
+      const input = document.getElementById('craving-input');
+      const isChecked = btn.classList.contains('checked');
+      if (isChecked) {
+        btn.classList.remove('checked');
+        if (input && input.value.trim() === t.text.trim()) {
+          input.value = '';
+        }
+      } else {
+        container.querySelectorAll('.check-item').forEach(el => el.classList.remove('checked'));
+        btn.classList.add('checked');
+        if (input) input.value = t.text;
+      }
+      playClickSound();
+    });
+    container.appendChild(btn);
+  });
+  syncQuickTagsWithInput();
 }
 
 export function removeExclusion(item) {
@@ -332,15 +589,143 @@ export function removeExclusion(item) {
   showToast(`已恢复【${item}】`);
 }
 
+export function renderWelcomePool() {
+  const grid = document.getElementById('welcome-preset-grid');
+  const countEl = document.getElementById('welcome-pool-count');
+  const customWrap = document.getElementById('welcome-custom-wrap');
+  const customChips = document.getElementById('welcome-custom-chips');
+  const emptyWarn = document.getElementById('welcome-empty-warn');
+  if (countEl) {
+    countEl.innerText = `当前候选池已选 ${state.currentCandidates.length} 项`;
+  }
+  if (emptyWarn) {
+    emptyWarn.classList.toggle('hidden', state.currentCandidates.length > 0);
+  }
+  if (grid) {
+    grid.innerHTML = '';
+    DEFAULT_PRESET_CANDIDATES.forEach(dish => {
+      const checked = state.currentCandidates.includes(dish);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `welcome-preset-item${checked ? ' checked' : ''}`;
+      btn.innerHTML = `
+        <span class="check-box">
+          <svg class="check-mark-svg" viewBox="0 0 20 18" aria-hidden="true">
+            <path d="M3 10.5 L7.5 14.5 Q12 8.5 18.5 2" fill="none" stroke="#B8271B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      `;
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'welcome-preset-name';
+      nameSpan.textContent = dish;
+      btn.appendChild(nameSpan);
+      btn.addEventListener('click', () => toggleWelcomePreset(dish));
+      grid.appendChild(btn);
+    });
+  }
+  if (customWrap && customChips) {
+    const customItems = state.currentCandidates.filter(c => !DEFAULT_PRESET_CANDIDATES.includes(c));
+    customWrap.classList.toggle('hidden', customItems.length === 0);
+    customChips.innerHTML = '';
+    customItems.forEach(item => {
+      const chip = document.createElement('span');
+      chip.className = 'candidate-chip';
+      const txt = document.createElement('span');
+      txt.textContent = item;
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.textContent = '×';
+      rmBtn.addEventListener('click', () => removeWelcomeCustomCandidate(item));
+      chip.appendChild(txt);
+      chip.appendChild(rmBtn);
+      customChips.appendChild(chip);
+    });
+  }
+}
+
+export function toggleWelcomePreset(dish) {
+  if (state.currentCandidates.includes(dish)) {
+    state.currentCandidates = state.currentCandidates.filter(c => c !== dish);
+  } else {
+    state.currentCandidates = [...state.currentCandidates, dish];
+  }
+  saveLocalState();
+  renderWelcomePool();
+  updateStatusBadges();
+  renderCandidateChips();
+}
+
+export function selectAllWelcomePresets() {
+  const customItems = state.currentCandidates.filter(c => !DEFAULT_PRESET_CANDIDATES.includes(c));
+  state.currentCandidates = [...customItems, ...DEFAULT_PRESET_CANDIDATES];
+  saveLocalState();
+  renderWelcomePool();
+  updateStatusBadges();
+  renderCandidateChips();
+}
+
+export function clearAllWelcomePresets() {
+  state.currentCandidates = [];
+  saveLocalState();
+  renderWelcomePool();
+  updateStatusBadges();
+  renderCandidateChips();
+}
+
+export function addWelcomeCustomCandidate() {
+  const input = document.getElementById('welcome-custom-name');
+  if (!input) return;
+  const name = input.value.trim();
+  if (!name) {
+    input.focus();
+    return;
+  }
+  if (state.currentCandidates.includes(name)) {
+    showToast('该选项已在候选池中');
+    return;
+  }
+  state.currentCandidates = [...state.currentCandidates, name];
+  input.value = '';
+  saveLocalState();
+  renderWelcomePool();
+  updateStatusBadges();
+  renderCandidateChips();
+  showToast(`已添加【${name}】`);
+}
+
+export function removeWelcomeCustomCandidate(name) {
+  state.currentCandidates = state.currentCandidates.filter(c => c !== name);
+  saveLocalState();
+  renderWelcomePool();
+  updateStatusBadges();
+  renderCandidateChips();
+  showToast(`已移除【${name}】`);
+}
+
+export function openWelcomeModal() {
+  const modal = document.getElementById('welcome-modal');
+  if (!modal) return;
+  renderWelcomePool();
+  modal.classList.remove('hidden');
+}
+
+export function openWelcomeFromSettings() {
+  closeSettingsModal();
+  openWelcomeModal();
+}
+
 export function checkFirstTimeWelcome() {
   const hasSeen = localStorage.getItem('chilema_welcome_shown');
   if (!hasSeen) {
-    const modal = document.getElementById('welcome-modal');
-    if (modal) modal.classList.remove('hidden');
+    openWelcomeModal();
   }
 }
 
 export function dismissWelcomeModal(goToSettings = false) {
+  if (state.currentCandidates.length === 0) {
+    showToast('请至少勾选或添加 1 个菜品后再开始点单');
+    return;
+  }
   const modal = document.getElementById('welcome-modal');
   if (modal) modal.classList.add('hidden');
   localStorage.setItem('chilema_welcome_shown', 'true');
@@ -394,22 +779,7 @@ export function applyCopy() {
     if (ePrefix && copy.input.exclusion_prefix) ePrefix.innerText = copy.input.exclusion_prefix;
 
     if (Array.isArray(copy.input.quick_tags) && copy.input.quick_tags.length > 0) {
-      const container = document.getElementById('quick-tags-container');
-      if (container) {
-        container.innerHTML = '';
-        copy.input.quick_tags.forEach(t => {
-          const btn = document.createElement('button');
-          btn.className = 'quick-tag';
-          btn.setAttribute('data-text', t.text);
-          btn.innerText = t.label;
-          btn.addEventListener('click', () => {
-            const input = document.getElementById('craving-input');
-            if (input) input.value = t.text;
-            playClickSound();
-          });
-          container.appendChild(btn);
-        });
-      }
+      renderQuickTags(copy.input.quick_tags);
     }
   }
 
