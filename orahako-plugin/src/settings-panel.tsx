@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react"
-import { BookOpen, Download, Eye, EyeOff, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react"
+import { Download, Eye, EyeOff, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 import type { Translator } from "@orahako/sdk"
 import {
@@ -540,14 +540,6 @@ export function SettingsPanel({
 
       <SettingsSection title={t("settings.sectionBackup")}>
         <GroupedList inset="edge">
-          {actions.openIntro && (
-            <GroupedListItem
-              icon={<BookOpen className="size-4" />}
-              title={t("settings.openIntro")}
-              chevron
-              onClick={actions.openIntro}
-            />
-          )}
           <GroupedListItem
             icon={<Download className="size-4" />}
             title={t("settings.exportJson")}

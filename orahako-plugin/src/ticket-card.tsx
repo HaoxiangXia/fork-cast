@@ -108,6 +108,7 @@ export function TicketPaper({
           </div>
         </div>
       </article>
+      <div className="fc-ticket-sawtooth" aria-hidden="true" />
     </div>
   )
 }

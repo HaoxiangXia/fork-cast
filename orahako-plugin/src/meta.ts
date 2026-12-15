@@ -78,7 +78,7 @@ export const FORK_CAST_OPTIONAL_INJECT = ["haptics", "assets", "native"] as cons
 export const forkCastManifest: PluginManifest = {
   id: FORK_CAST_PLUGIN_ID,
   name: "吃了么",
-  version: "1.0.4",
+  version: "1.0.5",
   apiVersion: PLUGIN_API_VERSION,
   kind: "feature",
   entry: "dist/index.js",

@@ -240,21 +240,6 @@ export function SettingsModal({
         </div>
 
         <div className="fc-modal-content">
-          {actions.openIntro && (
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <button
-                type="button"
-                className="fc-quick-tag"
-                onClick={() => {
-                  performHaptic("tap")
-                  actions.openIntro?.()
-                }}
-              >
-                {t("settings.openIntro")}
-              </button>
-            </div>
-          )}
-
           {/* GROUP 1: MODEL & API KEY */}
           <div className="fc-settings-group">
             <div className="fc-settings-group-header">

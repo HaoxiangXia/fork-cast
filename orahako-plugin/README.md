@@ -19,7 +19,7 @@ pnpm run typecheck
 pnpm run pack:strict
 ```
 
-执行后会在当前目录生成 `codes.march7th.fork-cast-1.0.4.zip`。
+执行后会在当前目录生成 `codes.march7th.fork-cast-1.0.5.zip`。
 
 ## 安装方式
 
