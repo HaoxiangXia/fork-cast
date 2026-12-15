@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title id="doc-title">吃了么</title>
   <link rel="icon" href="/static/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon.png" />
@@ -213,15 +213,14 @@
             <p id="welcome-empty-warn" class="welcome-empty-warn hidden">请至少勾选或添加 1 个菜品后再开始点单</p>
           </div>
         </div>
-
-        <div class="ledger-actions">
-          <button type="button" class="btn-eat" onclick="dismissWelcomeModal(false)">
-            准备好了，开始点单
-          </button>
-          <button type="button" class="btn-revoke" onclick="dismissWelcomeModal(true)">
-            配置 Key / 高级设置
-          </button>
-        </div>
+      </div>
+      <div class="welcome-footer ledger-actions">
+        <button type="button" class="btn-revoke" onclick="dismissWelcomeModal(true)">
+          配置 Key / 高级设置
+        </button>
+        <button type="button" class="btn-eat" onclick="dismissWelcomeModal(false)">
+          准备好了，开始点单
+        </button>
       </div>
     </div>
   </div>

@@ -198,6 +198,7 @@ body::before {
   align-items: baseline;
   gap: 6px;
   padding: 5px 16px;
+  min-width: 0;
   border-radius: 5px;
   background:
     repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 1px, transparent 1px, transparent 3px),
@@ -241,11 +242,13 @@ body::before {
 .bakelite-group {
   display: flex;
   gap: 6px;
+  flex-shrink: 0;
 }
 .bakelite-btn {
   appearance: none;
-  min-height: 32px;
+  min-height: 36px;
   padding: 5px 11px;
+  white-space: nowrap;
   border-radius: 6px;
   border: 1px solid var(--brass-mid);
   background: linear-gradient(180deg, #3D2B1D 0%, #271A10 58%, #1A100A 100%);
@@ -286,7 +289,8 @@ body::before {
 .flap-clock-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 .flap-date-part,
 .flap-time-part {
@@ -620,8 +624,8 @@ body::before {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 5px;
-  min-height: 26px;
+  padding: 4px 6px;
+  min-height: 36px;
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -705,8 +709,8 @@ body::before {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 30px;
-  padding: 2px 2px;
+  min-height: 38px;
+  padding: 4px 2px;
   cursor: pointer;
   font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
   font-size: 13px;
@@ -914,12 +918,24 @@ body::before {
 
 .diner-ticket {
   position: relative;
-  padding: 18px 14px 12px;
+  padding: 18px 14px 20px;
   background:
     linear-gradient(180deg, transparent 54%, rgba(120, 92, 52, 0.08) 55%, rgba(255, 255, 255, 0.45) 56%, transparent 58%),
     linear-gradient(90deg, #E5D9BB 0%, var(--paper-cream) 8%, #FFFDF4 48%, var(--paper-cream) 92%, #E3D6B6 100%);
   border-left: 1px solid rgba(110, 88, 52, 0.3);
   border-right: 1px solid rgba(110, 88, 52, 0.3);
+  -webkit-mask-image:
+    linear-gradient(#000, #000),
+    conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 0);
+  -webkit-mask-position: top left, bottom left;
+  -webkit-mask-size: 100% calc(100% - 8px), 16px 8px;
+  -webkit-mask-repeat: no-repeat, repeat-x;
+  mask-image:
+    linear-gradient(#000, #000),
+    conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 0);
+  mask-position: top left, bottom left;
+  mask-size: 100% calc(100% - 8px), 16px 8px;
+  mask-repeat: no-repeat, repeat-x;
 }
 .diner-ticket::before {
   content: "";
@@ -1246,6 +1262,7 @@ body::before {
 
 .btn-revoke {
   flex: 0.95;
+  min-width: 0;
   font-size: 12.5px;
   color: #E2D5BA;
   border: 1px solid #6E5322;
@@ -1440,6 +1457,7 @@ body::before {
 
 .model-tab-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .quick-tag {
@@ -1564,12 +1582,12 @@ body::before {
   background: #FFFDF7;
   border: 1px solid #B8A47E;
   border-radius: 5px;
-  padding: 5px 10px;
+  padding: 6px 10px;
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-espresso);
   cursor: pointer;
-  min-height: 32px;
+  min-height: 38px;
 }
 .history-chip.active {
   background: linear-gradient(180deg, #F5E2B3 0%, #E7C87E 100%) !important;
@@ -1582,7 +1600,7 @@ body::before {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  max-height: 160px;
+  max-height: 200px;
   overflow-y: auto;
 }
 .candidate-chip {
@@ -1843,22 +1861,32 @@ body::before {
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
 }
 
-/* Share Modal Preview Felt (clean flat slip without chute top shadow) */
+/* Share Modal Preview Stage (transparent, full ticket & serrated edge visible) */
 .share-preview-felt {
   display: flex;
   justify-content: center;
-  overflow-y: auto;
-  max-height: 420px;
-  padding: 10px 6px;
-  border-radius: 8px;
-  background: #0A1410;
-  border: 1px solid rgba(169, 134, 67, 0.3);
-  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.75);
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  max-height: none;
 }
 .share-preview-felt .ticket-paper-card {
   width: 100%;
-  max-width: 360px;
+  max-width: 100%;
   animation: none !important;
+}
+.share-preview-felt .diner-ticket {
+  padding: 12px 11px 17px;
+}
+.share-preview-felt .diner-inner-frame {
+  padding: 10px 10px 8px;
+  gap: 7px;
+}
+.share-preview-felt .verdict-dish {
+  font-size: 25px;
+  margin: 2px 0;
 }
 .share-preview-felt .diner-ticket::before {
   display: none;
@@ -1875,10 +1903,12 @@ body::before {
   top: 16px;
   left: 50%;
   transform: translateX(-50%) translateY(-24px);
+  max-width: calc(100vw - 24px);
+  width: max-content;
   background: linear-gradient(180deg, #2D1F14 0%, #1C130C 100%);
   color: #FAF0D8;
   border: 1px solid var(--brass-mid);
-  padding: 9px 16px;
+  padding: 9px 14px;
   border-radius: 7px;
   font-size: 12px;
   font-weight: 700;
@@ -1887,7 +1917,9 @@ body::before {
   opacity: 0;
   transition: all 0.2s ease;
   z-index: 2000;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.4;
 }
 .toast-box.show {
   opacity: 1;
@@ -1987,15 +2019,37 @@ body::before {
   display: flex;
   gap: 6px;
 }
+.welcome-footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0;
+  padding: 12px 16px 14px;
+  border-top: 1px solid rgba(169, 134, 67, 0.35);
+  background: #F5ECD6;
+  flex-shrink: 0;
+}
+.welcome-footer .btn-revoke {
+  flex: 0.9;
+  min-height: 44px;
+  height: 44px;
+}
+.welcome-footer .btn-eat {
+  flex: 1.25;
+  min-height: 44px;
+  height: 44px;
+}
 .welcome-mini-btn {
   appearance: none;
-  font-size: 11px;
+  min-height: 36px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #4A3724;
   background: #EFE3C8;
   border: 1px solid #C2AD85;
   border-radius: 5px;
-  padding: 4px 9px;
+  padding: 5px 10px;
   cursor: pointer;
 }
 .welcome-mini-btn:hover {
@@ -2012,6 +2066,7 @@ body::before {
   align-items: center;
   gap: 7px;
   width: 100%;
+  min-height: 44px;
   text-align: left;
   padding: 7px 9px;
   border-radius: 6px;
@@ -2051,9 +2106,8 @@ body::before {
   transform: scale(1);
 }
 .welcome-preset-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.28;
+  word-break: break-word;
 }
 .welcome-custom-wrap {
   display: flex;
@@ -2112,13 +2166,46 @@ body::before {
 @media (max-width: 480px) {
   .app-container { padding: 10px 8px 24px; }
   .diner-chassis { padding: 13px 10px 18px; }
+  .brow-top-row { flex-wrap: wrap; gap: 6px 8px; padding: 8px 9px; }
+  .brass-plaque { padding: 4px 12px; gap: 5px; flex-wrap: wrap; }
+  .plaque-title { font-size: 14px; letter-spacing: 1px; }
+  .plaque-sub { font-size: 9.5px; letter-spacing: 0.3px; }
+  .bakelite-btn { min-height: 40px; padding: 6px 10px; font-size: 12px; }
   .brow-flap-row { padding: 7px 8px 8px; gap: 6px; }
-  .flap-clock-bar { gap: 5px; }
-  .flap-card { min-width: 24px; height: 24px; padding: 0 4px; font-size: 13.5px; }
-  .flap-card.emerald { font-size: 11px; }
+  .flap-clock-bar { gap: 4px; }
+  .flap-date-part, .flap-time-part { gap: 2px; }
+  .flap-unit { font-size: 9.5px; margin: 0; }
+  .flap-label { font-size: 9.5px; margin-right: 1px; }
+  .flap-card { min-width: 21px; height: 23px; padding: 0 3px; font-size: 12.5px; }
+  .flap-card.emerald { font-size: 10.5px; }
   .slip-viewport { margin: -9px 4px 0; }
-  .verdict-dish { font-size: 26px; }
-  .btn-eat, .btn-share-ticket, .btn-revoke { font-size: 12.5px; padding: 0 8px; }
+  .diner-inner-frame { padding: 11px 10px 10px; }
+  .ticket-header { padding: 2px 58px 8px; }
+  .ticket-brand { font-size: 11px; letter-spacing: 0.8px; }
+  .stamp-seal { top: 7px; right: 7px; font-size: 11px; padding: 3px 6px; letter-spacing: 0.8px; }
+  .verdict-dish { font-size: 25px; }
+  .ticket-controls.key-tray { flex-wrap: wrap; gap: 7px; padding: 8px; }
+  .ticket-controls.key-tray .btn-eat { flex: 1 1 100%; font-size: 14px; }
+  .ticket-controls.key-tray .btn-share-ticket,
+  .ticket-controls.key-tray .btn-revoke { flex: 1 1 calc(50% - 4px); font-size: 12.5px; padding: 0 8px; }
   .pad-form-header { flex-direction: column; align-items: flex-start; gap: 3px; }
   .pad-sub-col { border-left: none; padding-left: 0; text-align: left; max-width: 100%; }
+  .modal-backdrop { padding: 8px; }
+  .modal-box { max-height: 92vh; max-height: 92dvh; }
+  .modal-head { padding: 10px 12px; }
+  .modal-content { padding: 12px; gap: 11px; }
+  .welcome-pool-card { padding: 9px 10px; }
+  .welcome-footer { flex-direction: column-reverse; align-items: stretch; gap: 8px; padding: 10px 12px 12px; }
+  .welcome-footer .btn-eat,
+  .welcome-footer .btn-revoke { flex: none; width: 100%; }
+  .gateway-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gateway-choice-chip:first-child { grid-column: 1 / -1; }
+  .history-chip { min-height: 42px; padding: 6px 9px; }
+  .quick-tag { min-height: 40px; padding: 6px 6px; font-size: 11.5px; }
+  .backup-row { flex-direction: column; }
+  .machine-action-row { flex-wrap: wrap; }
+}
+@media (max-width: 350px) {
+  .welcome-preset-grid,
+  .chip-grid { grid-template-columns: 1fr; }
 }

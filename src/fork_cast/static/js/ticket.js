@@ -128,21 +128,6 @@ export function renderTicket(data) {
             </div>
           </div>
         </article>
-        <svg class="tear-edge" viewBox="0 0 400 10" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="buffTicketGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#E5D9BB"/>
-              <stop offset="8%" stop-color="#FBF5E6"/>
-              <stop offset="50%" stop-color="#FFFDF4"/>
-              <stop offset="92%" stop-color="#FBF5E6"/>
-              <stop offset="100%" stop-color="#E3D6B6"/>
-            </linearGradient>
-            <pattern id="sawtooth-pattern" width="16" height="10" patternUnits="userSpaceOnUse">
-              <polygon points="0,0 8,9 16,0" fill="url(#buffTicketGrad)"/>
-            </pattern>
-          </defs>
-          <rect width="400" height="10" fill="url(#sawtooth-pattern)"/>
-        </svg>
       </div>
       <div class="ticket-controls key-tray">
         ${actionButtons}
