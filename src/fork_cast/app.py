@@ -68,7 +68,7 @@ def create_app(
         history_storage=hs,
         mock=mock
     )
-    def get_asset_hashes() -> tuple[str, str]:
+    def get_asset_hashes() -> tuple[str, str, str]:
         css_file = STATIC_DIR / "css" / "style.css"
         css_v = hashlib.md5(css_file.read_bytes()).hexdigest()[:8] if css_file.exists() else "1"
         hasher = hashlib.md5()
@@ -78,7 +78,14 @@ def create_app(
                 hasher.update(js_file.name.encode())
                 hasher.update(js_file.read_bytes())
         js_v = hasher.hexdigest()[:8]
-        return css_v, js_v
+        icon_hasher = hashlib.md5()
+        for icon_name in ("favicon.ico", "favicon.png", "apple-touch-icon.png"):
+            icon_file = STATIC_DIR / icon_name
+            if icon_file.exists():
+                icon_hasher.update(icon_name.encode())
+                icon_hasher.update(icon_file.read_bytes())
+        icon_v = icon_hasher.hexdigest()[:8]
+        return css_v, js_v, icon_v
 
     @app.get("/", include_in_schema=False)
     def serve_frontend(request: Request):
@@ -86,13 +93,28 @@ def create_app(
             return {"message": "Frontend static file not found"}
 
         raw_html = STATIC_INDEX.read_text(encoding="utf-8")
-        css_v, js_v = get_asset_hashes()
-        injected_html = raw_html.replace(
-            'href="/static/css/style.css"',
-            f'href="/static/css/style.css?v={css_v}"'
-        ).replace(
-            'src="/static/js/app.js"',
-            f'src="/static/js/app.js?v={js_v}"'
+        css_v, js_v, icon_v = get_asset_hashes()
+        injected_html = (
+            raw_html.replace(
+                'href="/static/css/style.css"',
+                f'href="/static/css/style.css?v={css_v}"',
+            )
+            .replace(
+                'src="/static/js/app.js"',
+                f'src="/static/js/app.js?v={js_v}"',
+            )
+            .replace(
+                'href="/static/favicon.ico"',
+                f'href="/static/favicon.ico?v={icon_v}"',
+            )
+            .replace(
+                'href="/static/favicon.png"',
+                f'href="/static/favicon.png?v={icon_v}"',
+            )
+            .replace(
+                'href="/static/apple-touch-icon.png"',
+                f'href="/static/apple-touch-icon.png?v={icon_v}"',
+            )
         )
 
         etag = f'"{hashlib.md5(injected_html.encode("utf-8")).hexdigest()}"'
