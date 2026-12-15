@@ -305,3 +305,26 @@ async def test_engine_default_host_base_url_treated_as_default():
     assert res.primary == "黄焖鸡米饭"
     assert captured_urls
     assert "eat.march7th.codes" not in captured_urls[0]
+
+
+@pytest.mark.asyncio
+async def test_engine_english_random_tag_bypasses_model(tmp_path):
+    cs = CandidateStorage(file_path=tmp_path / "candidates.json")
+    hs = HistoryStorage(file_path=tmp_path / "history.json")
+    pool = ["黄焖鸡米饭", "麻辣烫", "轻食沙拉"]
+    cs.save_candidates(pool)
+
+    engine = DecisionEngine(candidate_storage=cs, history_storage=hs, mock=False)
+    with patch("fork_cast.engine.httpx.AsyncClient") as mock_http, patch("fork_cast.engine.AsyncTypeSafeClient") as mock_ts:
+        res = await engine.decide(
+            craving="Anything is fine, surprise me",
+            api_key="test-key",
+        )
+
+    mock_http.assert_not_called()
+    mock_ts.assert_not_called()
+    assert res.verdict == VerdictType.DECISIVE_PICK
+    assert res.primary in pool
+    assert res.confidence == 1.0
+    assert res.is_indifferent == 1.0
+    assert "Spontaneous dining mode triggered!" in res.message

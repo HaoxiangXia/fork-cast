@@ -122,14 +122,32 @@ class DecisionEngine:
                 model=active_model
             )
 
-        if craving.strip() == "随便来个，吃啥都行无所谓" or "随便都行" in craving or "随便来个" in craving:
+        normalized_craving = craving.strip()
+        lowered_craving = normalized_craving.lower()
+        is_zh_random = (
+            normalized_craving == "随便来个，吃啥都行无所谓"
+            or "随便都行" in normalized_craving
+            or "随便来个" in normalized_craving
+        )
+        is_en_random = (
+            lowered_craving == "anything is fine, surprise me"
+            or "anything is fine" in lowered_craving
+            or "anything goes" in lowered_craving
+            or "surprise me" in lowered_craving
+        )
+        if is_zh_random or is_en_random:
             chosen = random.choice(effective_pool)
             entry = self._create_history_entry(chosen, VerdictType.DECISIVE_PICK.value, craving, persist_server)
+            msg = (
+                f"随性就餐模式触发！直接为你随机锁定：【{chosen}】。尽情享用吧！"
+                if is_zh_random
+                else f"Spontaneous dining mode triggered! Randomly locked in: [{chosen}]. Enjoy!"
+            )
             return DecisionResponse(
                 verdict=VerdictType.DECISIVE_PICK,
                 primary=chosen,
                 alternatives=[],
-                message=f"随性就餐模式触发！直接为你随机锁定：【{chosen}】。尽情享用吧！",
+                message=msg,
                 probabilities={chosen: 1.0},
                 confidence=1.0,
                 is_achievable=1.0,
