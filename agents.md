@@ -216,15 +216,16 @@
 ---
 
 ## 4. 服务器运维与部署红线（Critical Guardrails）
-- **服务器属性**：云端主机（`admin@43.129.242.112`）为**非私有多业务共享服务器**。
+- **服务器属性**：云端主机为 Azure 共享业务服务器，SSH 别名为 `azure`（`azureuser@100.64.0.35`，`MyUbuntuVM`）。
 - **绝对隔离红线**：
-  - **严禁对宿主机上正在运行的任何既有服务（尤其是 `radio-association` 容器与 `wuxie.luciangray.net` 站点）产生任何影响、网络冲突或端口侵占**。
-- **文件系统规范（Linux FHS）**：
-  - 严禁在家目录（`$HOME`）散落配置文件或构建容器。
-  - 项目全局常驻于标准服务目录 **`/srv/fork-cast/`**（属主 `admin:admin`），与现有的 `/srv/astrbot/` 平级规范管理。
-- **端口与网络边界**：
-  - `fork-cast` 独占且仅监听 `127.0.0.1:8000`，与 `radio-association`（5000 端口）保持绝对物理端口隔离。
+  - **严禁对宿主机上正在运行的其他既有服务（包括 `sub-store` 容器、`MailBrief`、以及由同个 Caddy 容器托管的 `ysuwuxie.march7th.codes` 静态站点）产生任何影响、网络冲突或端口侵占**。
+- **部署目录与容器结构**：
+  - 线上运行目录为 **`/home/azureuser/fork-cast/`**，包含 `docker-compose.yml`、`Dockerfile`（基于 `ghcr.io/haoxiangxia/fork-cast:latest` 的安全加固镜像 `fork-cast-local:hardened`）、`.env`、`Caddyfile`、`data/`（持久化挂载至 `/app/data`）与 `update.sh`。
+  - 容器编排同时运行 `fork-cast`（仅暴露 `127.0.0.1:8000->8000`）与 `fork-cast-caddy`（`caddy-local:hardened`，暴露 `80/443` 并将 `eat.march7th.codes` 反代至 `fork-cast:8000`）。
+- **标准上线流程（Docker + GHCR + `update.sh`）**：
+  - 先推送代码到 GitHub `main` 分支，再打 `v*` Tag（或触发 `docker-publish.yml` Workflow）构建最新 `ghcr.io/haoxiangxia/fork-cast:latest` 镜像。
+  - 若 `data/candidates.json` 有变更，需单独同步至 `/home/azureuser/fork-cast/data/candidates.json`（注意**严禁覆盖**线上的 `history.json`、`quota.json`、`.env` 与 `Caddyfile`）。
+  - 执行 `/home/azureuser/fork-cast/update.sh` 自动完成：`main` 分支 `data/copy.json` 校验同步 -> 拉取最新 `ghcr.io/haoxiangxia/fork-cast:latest` -> 本地构建 `fork-cast-local:hardened` -> `docker compose up -d --remove-orphans` -> `/api/health` 健康探测验证。
 - **域名与反向代理（Caddy）**：
-  - 绑定的独立子域名为 **`eat.march7th.codes`**（A 记录已解析至该服务器 IP）。
-  - 反代配置仅允许在 `/etc/caddy/Caddyfile` 最末尾追加独立域名块，严禁修改或重写上方已有的 `wuxie.luciangray.net` 配置块。
-  - 生效配置仅允许使用 `sudo systemctl reload caddy`（内存热重载），严禁重启（restart）或停止（stop）Caddy 服务。
+  - 独立子域名 **`eat.march7th.codes`** 通过 Cloudflare 解析至 Azure 服务器。
+  - 严禁未经核查随意改动 `/home/azureuser/fork-cast/Caddyfile` 中 `ysuwuxie.march7th.codes` 的配置块。
