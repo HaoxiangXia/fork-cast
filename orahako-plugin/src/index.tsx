@@ -295,6 +295,8 @@ export const forkCastPlugin = definePlugin({
         title: "吃了么",
         titleKey: "page.title",
         requiresProvider: false,
+        fullscreen: true,
+        mobileHeader: "compact",
         dictionary: forkCastDictionary,
         store: dataStore,
         pullRefresh: { onRefresh: refreshQuota },

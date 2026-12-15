@@ -277,7 +277,7 @@ export function SettingsModal({
               {t("settings.engineDesc")}
             </p>
 
-            <div style={{ display: "flex", gap: "6px" }}>
+            <div className="fc-model-tab-row">
               <button
                 type="button"
                 className={`fc-quick-tag${isGemini ? " fc-model-tab-active" : ""}`}
@@ -604,7 +604,7 @@ export function SettingsModal({
 
           {/* GROUP 5: BACKUP & SAVE */}
           <div style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "6px" }}>
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div className="fc-backup-row">
               <button
                 type="button"
                 className="fc-btn-ledger-secondary"

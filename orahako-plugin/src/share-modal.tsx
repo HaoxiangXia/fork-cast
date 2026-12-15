@@ -94,7 +94,7 @@ export function ShareModal({
             ✕
           </button>
         </div>
-        <div className="fc-modal-content" style={{ padding: "16px", gap: "14px" }}>
+        <div className="fc-modal-content">
           <div className="fc-share-preview-felt">
             <TicketPaper
               decision={decision}
@@ -107,7 +107,7 @@ export function ShareModal({
           <div style={{ fontSize: "11.5px", color: "#D8C9AA", textAlign: "center" }}>
             {t("share.hint")}
           </div>
-          <div style={{ display: "flex", gap: "8px" }}>
+          <div className="fc-share-action-row">
             <button
               type="button"
               className="fc-btn-eat"

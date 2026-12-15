@@ -18,8 +18,11 @@
   --fc-stamp-red: #B8271B;
 
   position: relative;
+  box-sizing: border-box;
   width: 100%;
-  border-radius: 16px;
+  min-height: 100%;
+  flex: 1;
+  border-radius: 0;
   padding: 18px 14px 24px;
   overflow: hidden;
   display: flex;
@@ -41,7 +44,6 @@
     );
   color: var(--fc-ink-espresso);
   user-select: none;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
 .fc-root::before {
@@ -219,7 +221,6 @@
   font-weight: 800;
   letter-spacing: 0.6px;
   color: #462F0E;
-  white-space: nowrap;
 }
 
 .fc-root .fc-bakelite-group {
@@ -229,7 +230,7 @@
 }
 .fc-root .fc-bakelite-btn {
   appearance: none;
-  min-height: 32px;
+  min-height: 36px;
   padding: 5px 10px;
   border-radius: 6px;
   border: 1px solid var(--fc-brass-mid);
@@ -272,7 +273,8 @@
 .fc-root .fc-flap-clock-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 .fc-root .fc-flap-date-part,
 .fc-root .fc-flap-time-part {
@@ -572,8 +574,8 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 5px;
-  min-height: 26px;
+  padding: 4px 6px;
+  min-height: 36px;
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -657,8 +659,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 30px;
-  padding: 2px 2px;
+  min-height: 38px;
+  padding: 4px 2px;
   cursor: pointer;
   font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
   font-size: 13px;
@@ -869,12 +871,24 @@
 .fc-root .fc-diner-ticket,
 .fc-modal-backdrop .fc-diner-ticket {
   position: relative;
-  padding: 18px 14px 12px;
+  padding: 18px 14px 20px;
   background:
     linear-gradient(180deg, transparent 54%, rgba(120, 92, 52, 0.08) 55%, rgba(255, 255, 255, 0.45) 56%, transparent 58%),
     linear-gradient(90deg, #E5D9BB 0%, #FBF5E6 8%, #FFFDF4 48%, #FBF5E6 92%, #E3D6B6 100%);
   border-left: 1px solid rgba(110, 88, 52, 0.3);
   border-right: 1px solid rgba(110, 88, 52, 0.3);
+  -webkit-mask-image:
+    linear-gradient(#000, #000),
+    conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 0);
+  -webkit-mask-position: top left, bottom left;
+  -webkit-mask-size: 100% calc(100% - 8px), 16px 8px;
+  -webkit-mask-repeat: no-repeat, repeat-x;
+  mask-image:
+    linear-gradient(#000, #000),
+    conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 0);
+  mask-position: top left, bottom left;
+  mask-size: 100% calc(100% - 8px), 16px 8px;
+  mask-repeat: no-repeat, repeat-x;
 }
 .fc-root .fc-diner-ticket::before {
   content: "";
@@ -1246,6 +1260,7 @@
 .fc-root .fc-btn-revoke,
 .fc-modal-backdrop .fc-btn-revoke {
   flex: 0.95;
+  min-width: 0;
   font-size: 12.5px;
   color: #E2D5BA;
   border: 1px solid #6E5322;
@@ -1264,6 +1279,7 @@
 /* ==================== UNIFIED MODALS (NO BACKDROP BLUR) ==================== */
 .fc-modal-backdrop {
   position: fixed;
+  box-sizing: border-box;
   inset: 0;
   background: rgba(10, 7, 4, 0.80);
   display: flex;
@@ -1444,16 +1460,29 @@
   box-shadow: none;
 }
 
+.fc-modal-backdrop .fc-model-tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fc-modal-backdrop .fc-backup-row {
+  display: flex;
+  gap: 8px;
+}
+.fc-modal-backdrop .fc-share-action-row {
+  display: flex;
+  gap: 8px;
+}
 .fc-modal-backdrop .fc-history-chip {
   background: #FFFDF7;
   border: 1px solid #B8A47E;
   border-radius: 5px;
-  padding: 5px 10px;
+  padding: 6px 10px;
   font-size: 12px;
   font-weight: 600;
   color: #231911;
   cursor: pointer;
-  min-height: 32px;
+  min-height: 38px;
 }
 .fc-modal-backdrop .fc-history-chip.active {
   background: linear-gradient(180deg, #F5E2B3 0%, #E7C87E 100%) !important;
@@ -1466,7 +1495,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  max-height: 160px;
+  max-height: 200px;
   overflow-y: auto;
 }
 .fc-modal-backdrop .fc-candidate-chip {
@@ -1691,22 +1720,32 @@
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
 }
 
-/* Share Preview Felt */
+/* Share Preview Stage (transparent, full ticket & serrated edge visible) */
 .fc-modal-backdrop .fc-share-preview-felt {
   display: flex;
   justify-content: center;
-  overflow-y: auto;
-  max-height: 420px;
-  padding: 10px 6px;
-  border-radius: 8px;
-  background: #0A1410;
-  border: 1px solid rgba(169, 134, 67, 0.3);
-  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.75);
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  max-height: none;
 }
 .fc-modal-backdrop .fc-share-preview-felt .fc-ticket-paper-card {
   width: 100%;
-  max-width: 360px;
+  max-width: 100%;
   animation: none !important;
+}
+.fc-modal-backdrop .fc-share-preview-felt .fc-diner-ticket {
+  padding: 12px 11px 17px;
+}
+.fc-modal-backdrop .fc-share-preview-felt .fc-diner-inner-frame {
+  padding: 10px 10px 8px;
+  gap: 7px;
+}
+.fc-modal-backdrop .fc-share-preview-felt .fc-verdict-dish {
+  font-size: 25px;
+  margin: 2px 0;
 }
 .fc-modal-backdrop .fc-share-preview-felt .fc-diner-ticket::before {
   display: none;
@@ -1854,15 +1893,26 @@
   display: flex;
   gap: 6px;
 }
+.fc-modal-backdrop .fc-welcome-footer-sec {
+  flex: 0.9;
+  min-height: 44px;
+  height: 44px;
+}
+.fc-modal-backdrop .fc-welcome-footer-pri {
+  flex: 1.25;
+  min-height: 44px;
+  height: 44px;
+}
 .fc-modal-backdrop .fc-welcome-mini-btn {
   appearance: none;
-  font-size: 11px;
+  min-height: 36px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #4A3724;
   background: #EFE3C8;
   border: 1px solid #C2AD85;
   border-radius: 5px;
-  padding: 4px 9px;
+  padding: 5px 10px;
   cursor: pointer;
 }
 .fc-modal-backdrop .fc-welcome-mini-btn:hover {
@@ -1880,6 +1930,7 @@
   align-items: center;
   gap: 7px;
   width: 100%;
+  min-height: 44px;
   text-align: left;
   padding: 7px 9px;
   border-radius: 6px;
@@ -1920,9 +1971,8 @@
   transform: scale(1);
 }
 .fc-modal-backdrop .fc-welcome-preset-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.28;
+  word-break: break-word;
 }
 .fc-modal-backdrop .fc-welcome-custom-wrap {
   display: flex;
@@ -1974,17 +2024,53 @@
 }
 
 @media (max-width: 480px) {
-  .fc-root { padding: 12px 8px 18px; }
+  .fc-root { padding: 8px 6px 16px; }
   .fc-root .fc-diner-chassis { padding: 13px 10px 18px; }
+  .fc-root .fc-brow-top-row { flex-wrap: wrap; gap: 6px 8px; padding: 8px 9px; }
+  .fc-root .fc-brass-plaque { padding: 4px 12px; gap: 5px; flex-wrap: wrap; }
+  .fc-root .fc-plaque-title { font-size: 14px; letter-spacing: 1px; }
+  .fc-root .fc-plaque-sub { font-size: 9.5px; letter-spacing: 0.3px; }
+  .fc-root .fc-bakelite-btn { min-height: 40px; padding: 6px 10px; font-size: 12px; }
   .fc-root .fc-brow-flap-row { padding: 7px 8px 8px; gap: 6px; }
-  .fc-root .fc-flap-clock-bar { gap: 5px; }
-  .fc-root .fc-flap-card { min-width: 24px; height: 24px; padding: 0 4px; font-size: 13.5px; }
-  .fc-root .fc-flap-card.emerald { font-size: 11px; }
+  .fc-root .fc-flap-clock-bar { gap: 4px; }
+  .fc-root .fc-flap-date-part, .fc-root .fc-flap-time-part { gap: 2px; }
+  .fc-root .fc-flap-unit { font-size: 9.5px; margin: 0; }
+  .fc-root .fc-flap-label { font-size: 9.5px; margin-right: 1px; }
+  .fc-root .fc-flap-card { min-width: 21px; height: 23px; padding: 0 3px; font-size: 12.5px; }
+  .fc-root .fc-flap-card.emerald { font-size: 10.5px; }
   .fc-root .fc-slip-viewport { margin: -9px 4px 0; }
-  .fc-root .fc-verdict-dish { font-size: 26px; }
-  .fc-root .fc-btn-eat,
-  .fc-root .fc-btn-share-ticket,
-  .fc-root .fc-btn-revoke { font-size: 12.5px; padding: 0 8px; }
+  .fc-root .fc-diner-inner-frame,
+  .fc-modal-backdrop .fc-diner-inner-frame { padding: 11px 10px 10px; }
+  .fc-root .fc-ticket-header,
+  .fc-modal-backdrop .fc-ticket-header { padding: 2px 58px 8px; }
+  .fc-root .fc-ticket-brand,
+  .fc-modal-backdrop .fc-ticket-brand { font-size: 11px; letter-spacing: 0.8px; }
+  .fc-root .fc-stamp-seal,
+  .fc-modal-backdrop .fc-stamp-seal { top: 7px; right: 7px; font-size: 11px; padding: 3px 6px; letter-spacing: 0.8px; }
+  .fc-root .fc-verdict-dish,
+  .fc-modal-backdrop .fc-verdict-dish { font-size: 25px; }
+  .fc-root .fc-ticket-controls.fc-key-tray { flex-wrap: wrap; gap: 7px; padding: 8px; }
+  .fc-root .fc-ticket-controls.fc-key-tray .fc-btn-eat { flex: 1 1 100%; font-size: 14px; }
+  .fc-root .fc-ticket-controls.fc-key-tray .fc-btn-share-ticket,
+  .fc-root .fc-ticket-controls.fc-key-tray .fc-btn-revoke { flex: 1 1 calc(50% - 4px); font-size: 12.5px; padding: 0 8px; }
   .fc-root .fc-pad-form-header { flex-direction: column; align-items: flex-start; gap: 3px; }
   .fc-root .fc-pad-sub-col { border-left: none; padding-left: 0; text-align: left; max-width: 100%; }
+  .fc-modal-backdrop { padding: 8px; }
+  .fc-modal-backdrop .fc-modal-box { max-height: 92vh; max-height: 92dvh; }
+  .fc-modal-backdrop .fc-modal-head { padding: 10px 12px; }
+  .fc-modal-backdrop .fc-modal-content { padding: 12px; gap: 11px; }
+  .fc-modal-backdrop .fc-welcome-pool-card { padding: 9px 10px; }
+  .fc-modal-backdrop .fc-welcome-footer { flex-direction: column-reverse; align-items: stretch; gap: 8px; padding: 10px 12px 12px; }
+  .fc-modal-backdrop .fc-welcome-footer-sec,
+  .fc-modal-backdrop .fc-welcome-footer-pri { flex: none; width: 100%; }
+  .fc-modal-backdrop .fc-gateway-chip-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fc-modal-backdrop .fc-gateway-chip-row .fc-choice-chip:first-child { grid-column: 1 / -1; }
+  .fc-modal-backdrop .fc-history-chip { min-height: 42px; padding: 6px 9px; }
+  .fc-modal-backdrop .fc-quick-tag { min-height: 40px; padding: 6px 6px; font-size: 11.5px; }
+  .fc-modal-backdrop .fc-backup-row,
+  .fc-modal-backdrop .fc-share-action-row { flex-direction: column; }
+}
+@media (max-width: 350px) {
+  .fc-modal-backdrop .fc-welcome-preset-grid,
+  .fc-modal-backdrop .fc-chip-grid { grid-template-columns: 1fr; }
 }

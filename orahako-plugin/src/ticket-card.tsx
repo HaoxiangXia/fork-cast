@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import type { Translator } from "@orahako/sdk"
 import type { ForkCastDictionary } from "./dictionary"
 import { getQRCodePathData } from "./qrcode"
@@ -35,9 +35,6 @@ export function TicketPaper({
   shareUrl,
   t,
 }: TicketPaperProps): ReactNode {
-  const uid = useId().replace(/:/g, "_")
-  const gradId = `fc_buff_${uid}`
-  const patternId = `fc_teeth_${uid}`
   const dishTitle =
     decision.primary ??
     (decision.verdict === "impasse" ? t("ticket.dishImpasse") : t("ticket.dishIndifference"))
@@ -111,26 +108,6 @@ export function TicketPaper({
           </div>
         </div>
       </article>
-      <svg
-        className="fc-tear-edge"
-        viewBox="0 0 400 10"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#E5D9BB" />
-            <stop offset="8%" stopColor="#FBF5E6" />
-            <stop offset="50%" stopColor="#FFFDF4" />
-            <stop offset="92%" stopColor="#FBF5E6" />
-            <stop offset="100%" stopColor="#E3D6B6" />
-          </linearGradient>
-          <pattern id={patternId} width="16" height="10" patternUnits="userSpaceOnUse">
-            <polygon points="0,0 8,9 16,0" fill={`url(#${gradId})`} />
-          </pattern>
-        </defs>
-        <rect width="400" height="10" fill={`url(#${patternId})`} />
-      </svg>
     </div>
   )
 }

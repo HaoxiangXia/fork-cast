@@ -1,6 +1,6 @@
 {
   "name": "orahako-plugin-fork-cast",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "Orahako API v1 plugin for Fork-Cast (吃了么)",

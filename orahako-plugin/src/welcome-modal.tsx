@@ -276,7 +276,7 @@ export function WelcomeModal({
         <div className="fc-welcome-footer">
           <button
             type="button"
-            className="fc-btn-ledger-secondary"
+            className="fc-btn-ledger-secondary fc-welcome-footer-sec"
             style={{ gap: "5px" }}
             onClick={handleOpenAdvanced}
           >
@@ -285,8 +285,7 @@ export function WelcomeModal({
           </button>
           <button
             type="button"
-            className="fc-btn-eat"
-            style={{ flex: 1, height: "44px" }}
+            className="fc-btn-eat fc-welcome-footer-pri"
             onClick={handleStart}
           >
             {t("welcome.startBtn")}
