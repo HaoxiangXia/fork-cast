@@ -1,4 +1,4 @@
-# 吃什么 (Fork-Cast)
+# 吃了么 (Fork-Cast)
 
 A zero-tagging meal decision engine that matches unstructured cravings against a personal candidate pool using calibrated choice probabilities.
 
@@ -29,7 +29,7 @@ A verdict produced when one candidate dominates with high confidence and a clear
 _Avoid_: Direct pick, winner, recommendation, best choice
 
 **Dilemma Duel**:
-A single-shot, non-repeatable tie-breaker verdict between two or three top candidates tied closely in probability.
+A single-shot, non-repeatable tie-breaker verdict between two top candidates tied closely in probability.
 _Avoid_: Roulette, coin toss, two-choice, tie, re-spin
 
 **Impasse**:

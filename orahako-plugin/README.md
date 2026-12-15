@@ -1,6 +1,6 @@
-# 吃什么 (Fork-Cast) · Orahako API v1 插件
+# 吃了么 (Fork-Cast) · Orahako API v1 插件
 
-基于 [Orahako API v1](https://github.com/Youwenqwq/orahako) 的「吃什么」外部功能插件（`providerIndependent: true`，不依赖教务系统）。
+基于 [Orahako API v1](https://github.com/Youwenqwq/orahako) 的「吃了么」外部功能插件（`providerIndependent: true`，不依赖教务系统）。
 
 ## 功能特性
 
@@ -25,4 +25,4 @@ pnpm run pack:strict
 
 1. 打开 **酸橙盒 Orahako** → **插件** → **安装 ZIP**。
 2. 选择生成的 `codes.march7th.fork-cast-1.0.1.zip` 完成侧载安装。
-3. 在侧边栏「更多工具」中找到 **吃什么**（或访问 `/?route=fork-cast`）。
+3. 在侧边栏「更多工具」中找到 **吃了么**（或访问 `/?route=fork-cast`）。
