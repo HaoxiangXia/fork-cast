@@ -1,8 +1,8 @@
 {
   "brand": {
-    "name": "吃什么",
+    "name": "吃了么",
     "subtitle": "解决每日人生难题：今天吃什么？",
-    "footer": "吃什么 · 随性就餐决策 · SYSTEM 1 MODEL",
+    "footer": "吃了么 · 随性就餐决策 · SYSTEM 1 MODEL",
     "poster_subtitle": "随性就餐决策 · SYSTEM 1 MODEL"
   },
   "nav": {
@@ -10,22 +10,22 @@
     "settings": "设置"
   },
   "input": {
-    "label": "诉求投币口",
+    "label": "诉求点菜单",
     "placeholder": "“胃口平淡想喝碗清汤”、“刚健身完需要高蛋白低脂”、“下雨天想吃点重口味辣的”...",
-    "quick_label": "灵感垫片:",
+    "quick_label": "口味勾选：",
     "quick_tags": [
       { "label": "热汤碳水", "text": "今天好累，想吃热汤碳水炸弹" },
       { "label": "清淡易消化", "text": "胃有点不适，吃点清淡好消化的，拒绝油炸和辣" },
       { "label": "来顿好的犒劳", "text": "辛苦了来顿好的硬菜犒劳自己，预算充足有肉就行" },
       { "label": "随便都行", "text": "随便来个，吃啥都行无所谓" }
     ],
-    "slap_button": "拍 板 决 策",
+    "slap_button": "拍 板 落 单",
     "slap_loading": "正在调动 System 1 决策模型...",
-    "dispenser_slot": "▼ 出票导槽 ▼",
-    "exclusion_prefix": "临时排除:"
+    "dispenser_slot": "▼ 出 单 导 槽 ▼",
+    "exclusion_prefix": "忌口排除："
   },
   "ticket": {
-    "header_brand": "吃什么 · 专属餐券",
+    "header_brand": "吃了么 · 冰室点餐联单",
     "stamps": {
       "decisive": "拍板落定",
       "soft": "倾向建议",
@@ -39,7 +39,7 @@
       "alternatives_prefix": "备选:",
       "serial_prefix": "NO. ",
       "qr_title": "扫码核验 · 查看同款决策",
-      "qr_sub": "吃什么 · 随性就餐决策机",
+      "qr_sub": "吃了么 · 随性就餐决策机",
       "qr_tag": "SYSTEM 1 MODEL PROBABILISTIC PICK",
       "notice": "※ 凭此券准时就餐 ※"
     },
@@ -64,7 +64,7 @@
   },
   "modals": {
     "welcome": {
-      "title": "欢迎使用 · 吃什么",
+      "title": "欢迎使用 · 吃了么",
       "subtitle": "零标签随性决策",
       "desc": "基于 System 1 概率决策模型，直接输入大白话快速拍板吃什么。",
       "points": {
@@ -93,7 +93,7 @@
       "desc": "维护平时常吃常买的菜品清单。System 1 模型常识会自动解析属性，无需给菜品打标签。",
       "placeholder": "新增菜品 / 餐馆名",
       "btn_add": "添加",
-      "btn_reset": "恢复默认 8 款推荐菜单"
+      "btn_reset": "恢复默认 10 款推荐菜单"
     },
     "blind_box": {
       "title": "LUCKY DRAW · 盲盒神签",

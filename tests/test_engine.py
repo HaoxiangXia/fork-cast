@@ -1,3 +1,4 @@
+from unittest.mock import patch
 import pytest
 from fork_cast.storage import CandidateStorage, HistoryStorage
 from fork_cast.context_builder import build_state_context
@@ -231,3 +232,76 @@ async def test_engine_gemini_wire_call(tmp_path):
         assert res.model == "gemini-decision-1"
         assert res.verdict == VerdictType.DECISIVE_PICK
         assert res.primary == "麦当劳"
+
+
+def test_engine_dilemma_duel_strictly_two_contenders(tmp_path):
+    cs = CandidateStorage(file_path=tmp_path / "candidates.json")
+    hs = HistoryStorage(file_path=tmp_path / "history.json")
+    pool = ["麻辣烫", "重庆小面", "酸辣粉", "轻食沙拉", "麦当劳"]
+    cs.save_candidates(pool)
+
+    engine = DecisionEngine(candidate_storage=cs, history_storage=hs, mock=True)
+    res = engine._route_verdict(
+        craving="今天好纠结",
+        effective_pool=pool,
+        is_achievable=0.95,
+        is_indifferent=0.05,
+        confidence=0.45,
+        probabilities={
+            "麻辣烫": 0.32,
+            "重庆小面": 0.31,
+            "酸辣粉": 0.30,
+            "轻食沙拉": 0.04,
+            "麦当劳": 0.03,
+        },
+    )
+
+    assert res.verdict == VerdictType.DILEMMA_DUEL
+    assert res.alternatives == ["麻辣烫", "重庆小面"]
+    assert len(res.alternatives) == 2
+    assert res.primary in res.alternatives
+
+
+@pytest.mark.asyncio
+async def test_engine_default_host_base_url_treated_as_default():
+    engine = DecisionEngine()
+
+    class MockResp:
+        status_code = 200
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {
+                "answers": {
+                    "is_achievable": {"noul": 1.0},
+                    "is_indifferent": {"noul": 0.0},
+                    "candidate_choice": {
+                        "probabilities": {"黄焖鸡米饭": 0.85, "麻辣烫": 0.15},
+                        "confidence": 0.85,
+                    },
+                }
+            }
+
+    captured_urls: list[str] = []
+
+    class MockClient:
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            pass
+        async def post(self, url, **kwargs):
+            captured_urls.append(url)
+            return MockResp()
+
+    with patch("fork_cast.engine.httpx.AsyncClient", return_value=MockClient()):
+        res = await engine.decide(
+            craving="随便吃点",
+            candidates=["黄焖鸡米饭", "麻辣烫"],
+            recent_history=[],
+            exclusions=[],
+            api_key="test-key",
+            base_url="https://eat.march7th.codes/",
+        )
+    assert res.primary == "黄焖鸡米饭"
+    assert captured_urls
+    assert "eat.march7th.codes" not in captured_urls[0]

@@ -140,10 +140,15 @@ class DecisionEngine:
                 model=active_model
             )
 
+        effective_window_hours = (
+            max(1, min(8760, int(history_window_hours)))
+            if history_window_hours is not None
+            else HISTORY_WINDOW_HOURS
+        )
         hist_list = (
             recent_history
             if recent_history is not None
-            else self.history_storage.get_recent_history(hours=history_window_hours or HISTORY_WINDOW_HOURS)
+            else self.history_storage.get_recent_history(hours=effective_window_hours)
         )
         state = build_state_context(craving, hist_list, exclusions)
 
@@ -159,8 +164,10 @@ class DecisionEngine:
         else:
             active_key = TYPESAFE_API_KEY or LIQUID_API_KEY
 
-        # Resolve active Base URL
+        # Resolve active Base URL (treat eat.march7th.codes as empty/default to prevent self-looping)
         req_base_url = (base_url or "").strip()
+        if req_base_url.rstrip("/").lower() in ("https://eat.march7th.codes", "http://eat.march7th.codes"):
+            req_base_url = ""
         if is_gemini:
             if req_base_url:
                 active_base_url = normalize_gemini_base_url(req_base_url)
@@ -389,7 +396,6 @@ class DecisionEngine:
         sorted_items = sorted(probabilities.items(), key=lambda x: x[1], reverse=True)
         top1_name, top1_prob = sorted_items[0]
         top2_name, top2_prob = sorted_items[1] if len(sorted_items) > 1 else ("", 0.0)
-        top3_name, top3_prob = sorted_items[2] if len(sorted_items) > 2 else ("", 0.0)
 
         margin = top1_prob - top2_prob
         n_pool = len(effective_pool)
@@ -414,12 +420,10 @@ class DecisionEngine:
                 model=model
             )
 
-        # Decision rule 2: Dilemma Duel (Tied top contenders)
+        # Decision rule 2: Dilemma Duel (Tied top 2 contenders)
         # Conditions: tight margin and top 2 combined have significant weight
-        if margin < 0.12 and (top1_prob + top2_prob) > (1.2 * 2 * uniform_baseline):
+        if top2_name and margin < 0.12 and (top1_prob + top2_prob) > (1.2 * 2 * uniform_baseline):
             contenders = [top1_name, top2_name]
-            if top3_name and (top2_prob - top3_prob) < 0.05:
-                contenders.append(top3_name)
 
             # Settle the duel winner
             winner = random.choice(contenders)
