@@ -918,24 +918,31 @@ body::before {
 
 .diner-ticket {
   position: relative;
-  padding: 18px 14px 20px;
+  padding: 18px 14px 12px;
   background:
     linear-gradient(180deg, transparent 54%, rgba(120, 92, 52, 0.08) 55%, rgba(255, 255, 255, 0.45) 56%, transparent 58%),
     linear-gradient(90deg, #E5D9BB 0%, var(--paper-cream) 8%, #FFFDF4 48%, var(--paper-cream) 92%, #E3D6B6 100%);
   border-left: 1px solid rgba(110, 88, 52, 0.3);
   border-right: 1px solid rgba(110, 88, 52, 0.3);
-  -webkit-mask-image:
-    linear-gradient(#000, #000),
-    conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 0);
-  -webkit-mask-position: top left, bottom left;
-  -webkit-mask-size: 100% calc(100% - 8px), 16px 8px;
-  -webkit-mask-repeat: no-repeat, repeat-x;
-  mask-image:
-    linear-gradient(#000, #000),
-    conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 0);
-  mask-position: top left, bottom left;
-  mask-size: 100% calc(100% - 8px), 16px 8px;
-  mask-repeat: no-repeat, repeat-x;
+}
+.ticket-sawtooth {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  margin-top: -2px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: linear-gradient(90deg, #E5D9BB 0%, var(--paper-cream) 8%, #FFFDF4 48%, var(--paper-cream) 92%, #E3D6B6 100%);
+  border-left: 1px solid rgba(110, 88, 52, 0.3);
+  border-right: 1px solid rgba(110, 88, 52, 0.3);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='M0 0 H16 V2 L8 10 L0 2 Z' fill='%23000'/%3E%3C/svg%3E");
+  -webkit-mask-position: top left;
+  -webkit-mask-size: 16px 10px;
+  -webkit-mask-repeat: repeat-x;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='M0 0 H16 V2 L8 10 L0 2 Z' fill='%23000'/%3E%3C/svg%3E");
+  mask-position: top left;
+  mask-size: 16px 10px;
+  mask-repeat: repeat-x;
 }
 .diner-ticket::before {
   content: "";
@@ -954,7 +961,8 @@ body::before {
   pointer-events: none;
   z-index: 3;
 }
-.diner-ticket::after {
+.diner-ticket::after,
+.ticket-sawtooth::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1878,7 +1886,7 @@ body::before {
   animation: none !important;
 }
 .share-preview-felt .diner-ticket {
-  padding: 12px 11px 17px;
+  padding: 12px 11px 9px;
 }
 .share-preview-felt .diner-inner-frame {
   padding: 10px 10px 8px;
@@ -2202,7 +2210,7 @@ body::before {
   .gateway-choice-chip:first-child { grid-column: 1 / -1; }
   .history-chip { min-height: 42px; padding: 6px 9px; }
   .quick-tag { min-height: 40px; padding: 6px 6px; font-size: 11.5px; }
-  .backup-row { flex-direction: column; }
+  .backup-row .btn-ledger-secondary { min-width: 0; padding: 0 8px; font-size: 11.5px; }
   .machine-action-row { flex-wrap: wrap; }
 }
 @media (max-width: 350px) {

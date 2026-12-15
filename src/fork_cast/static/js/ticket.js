@@ -128,6 +128,7 @@ export function renderTicket(data) {
             </div>
           </div>
         </article>
+        <div class="ticket-sawtooth" aria-hidden="true"></div>
       </div>
       <div class="ticket-controls key-tray">
         ${actionButtons}
@@ -528,13 +529,40 @@ export async function saveShareImage() {
   ctx.fillStyle = '#8A6D4B';
   ctx.fillText(getCopy('ticket.labels.notice', '※ 凭此券准时就餐 · 建议趁热享用 ※'), cardX + cardW / 2, noticeY);
 
-  const a = document.createElement('a');
-  a.download = `fork-cast-${dish}.png`;
-  a.href = canvas.toDataURL('image/png');
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  showToast(getCopy('toasts.image_downloaded', '餐券图片已下载！'));
+  const fileName = `fork-cast-${dish}.png`;
+  const dataUrl = canvas.toDataURL('image/png');
+  const triggerDownload = () => {
+    const a = document.createElement('a');
+    a.download = fileName;
+    a.href = dataUrl;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast(getCopy('toasts.image_downloaded', '餐券图片已下载！'));
+  };
+
+  const isTouchMobile = typeof window !== 'undefined'
+    && (navigator.maxTouchPoints > 0 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
+  if (isTouchMobile && typeof navigator.share === 'function' && typeof File === 'function' && canvas.toBlob) {
+    canvas.toBlob(async (blob) => {
+      if (blob) {
+        try {
+          const file = new File([blob], fileName, { type: 'image/png' });
+          if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: fileName });
+            showToast(getCopy('toasts.image_downloaded', '餐券图片已下载！'));
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      triggerDownload();
+    }, 'image/png');
+    return;
+  }
+
+  triggerDownload();
 }
 
 export function renderSharedBanner(dish, quote) {
