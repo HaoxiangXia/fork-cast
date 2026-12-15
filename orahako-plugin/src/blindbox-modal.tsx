@@ -99,13 +99,11 @@ export function BlindBoxModal({
         if (e.target === e.currentTarget && !rolling) onClose()
       }}
     >
-      <div className="fc-modal-box" style={{ textAlign: "center", maxWidth: "400px" }}>
+      <div className="fc-modal-box fc-modal-machine" style={{ textAlign: "center", maxWidth: "400px" }}>
         <div className="fc-modal-head">
-          <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
-            <span>{t("blindBox.title")}</span>
-            <span style={{ fontSize: "11px", fontWeight: "normal", color: "#D1D5DB" }}>
-              {t("blindBox.tag")}
-            </span>
+          <div className="fc-modal-head-title-wrap">
+            <span className="fc-modal-title-text">{t("blindBox.title")}</span>
+            <span className="fc-modal-sub-text">{t("blindBox.tag")}</span>
           </div>
           <button
             type="button"
@@ -119,36 +117,34 @@ export function BlindBoxModal({
         </div>
 
         <div className="fc-modal-content" style={{ padding: "18px 16px 20px", gap: "14px" }}>
-          <div className="fc-lottery-window">
-            <div
-              className="fc-lottery-reel-text"
-              style={{ transform: `translateY(${offsetY}px)` }}
-            >
-              {available.length === 0 ? t("blindBox.empty") : displayDish || t("blindBox.ready")}
+          <div className="fc-drum-bezel">
+            <div className="fc-drum-window">
+              <div className="fc-drum-cylinder">
+                <div
+                  className="fc-drum-dish-main"
+                  style={{ transform: `translateY(${offsetY}px)` }}
+                >
+                  {available.length === 0 ? t("blindBox.empty") : displayDish || t("blindBox.ready")}
+                </div>
+              </div>
             </div>
           </div>
 
           {selectedDish && !rolling && (
-            <div>
+            <div className="fc-blindbox-result-card">
               <div className="fc-fortune-tag">{t("blindBox.resultBadge")}</div>
               <div className="fc-fortune-dish">{selectedDish}</div>
-              <div style={{ fontSize: "11px", color: "#59675F" }}>{t("blindBox.hint")}</div>
+              <div className="fc-fortune-hint">{t("blindBox.hint")}</div>
             </div>
           )}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "4px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "2px" }}>
             <div style={{ display: "flex", gap: "8px" }}>
               <button
                 type="button"
-                className="fc-btn-slap"
+                className="fc-btn-share-ticket"
                 disabled={rolling || available.length === 0}
-                style={{
-                  flex: 1,
-                  height: "44px",
-                  fontSize: "14px",
-                  background: "#C27911",
-                  boxShadow: "0 3px 0 #925807",
-                }}
+                style={{ flex: 1 }}
                 onClick={startRoll}
               >
                 {selectedDish ? t("blindBox.reroll") : t("blindBox.roll")}
@@ -157,7 +153,7 @@ export function BlindBoxModal({
                 <button
                   type="button"
                   className="fc-btn-eat"
-                  style={{ flex: 1, height: "44px", fontSize: "14px" }}
+                  style={{ flex: 1 }}
                   onClick={() => {
                     performHaptic("confirm")
                     onAccept(selectedDish)
@@ -170,7 +166,7 @@ export function BlindBoxModal({
             <button
               type="button"
               className="fc-btn-revoke"
-              style={{ width: "100%", height: "36px", fontSize: "12px" }}
+              style={{ width: "100%" }}
               onClick={onClose}
             >
               {t("blindBox.close")}

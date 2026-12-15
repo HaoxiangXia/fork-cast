@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react"
-import { Download, Eye, EyeOff, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react"
+import { BookOpen, Download, Eye, EyeOff, Plus, RotateCcw, Trash2, Upload, X } from "lucide-react"
 import { toast } from "sonner"
 import type { Translator } from "@orahako/sdk"
 import {
@@ -14,7 +14,16 @@ import {
 } from "@orahako/ui-primitives"
 import { isValidServerUrl } from "./api"
 import type { ForkCastDictionary } from "./dictionary"
-import { CANDIDATE_POOL_CAP, DEFAULT_SERVER_URL } from "./meta"
+import {
+  CANDIDATE_POOL_CAP,
+  DEFAULT_SERVER_URL,
+  detectGatewayPreset,
+  GATEWAY_PRESET_URLS,
+  GATEWAY_URL_DEFAULT_DISPLAY,
+  HISTORY_WINDOW_OPTIONS,
+  toStoredGatewayUrl,
+  type GatewayPresetId,
+} from "./meta"
 import type {
   ForkCastDataState,
   ForkCastSecretState,
@@ -37,6 +46,7 @@ export interface SettingsPanelActions {
     readonly historyWindowHours?: number
   }) => void
   readonly refreshQuota: () => Promise<void>
+  readonly openIntro?: () => void
 }
 
 interface SettingsPanelProps {
@@ -56,23 +66,63 @@ export function SettingsPanel({
 }: SettingsPanelProps): ReactNode {
   const performHaptic = useHaptics()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const gatewayInputRef = useRef<HTMLInputElement | null>(null)
+  const customHourInputRef = useRef<HTMLInputElement | null>(null)
   const [newCandidate, setNewCandidate] = useState("")
   const [showKey, setShowKey] = useState(false)
   const [apiKeyDraft, setApiKeyDraft] = useState(secrets.apiKey)
-  const [gatewayDraft, setGatewayDraft] = useState(secrets.gatewayBaseUrl)
+  const [gatewayMode, setGatewayMode] = useState<GatewayPresetId>(() =>
+    detectGatewayPreset(secrets.gatewayBaseUrl)
+  )
+  const [gatewayDraft, setGatewayDraft] = useState(() =>
+    secrets.gatewayBaseUrl.trim() ? secrets.gatewayBaseUrl : GATEWAY_URL_DEFAULT_DISPLAY
+  )
   const [serverDraft, setServerDraft] = useState(data.serverUrl)
+  const [customHourMode, setCustomHourMode] = useState(
+    () => !HISTORY_WINDOW_OPTIONS.includes(data.historyWindowHours as 24 | 48 | 72 | 168)
+  )
+  const [customHourDraft, setCustomHourDraft] = useState(() => String(data.historyWindowHours))
 
   useEffect(() => {
+    const detected = detectGatewayPreset(secrets.gatewayBaseUrl)
     setApiKeyDraft(secrets.apiKey)
-    setGatewayDraft(secrets.gatewayBaseUrl)
+    setGatewayMode(detected)
+    setGatewayDraft(detected === "default" ? GATEWAY_URL_DEFAULT_DISPLAY : secrets.gatewayBaseUrl)
   }, [secrets.apiKey, secrets.gatewayBaseUrl])
+
+  useEffect(() => {
+    const isPreset = HISTORY_WINDOW_OPTIONS.includes(
+      data.historyWindowHours as 24 | 48 | 72 | 168
+    )
+    setCustomHourMode(!isPreset)
+    setCustomHourDraft(String(data.historyWindowHours))
+  }, [data.historyWindowHours])
 
   useEffect(() => {
     setServerDraft(data.serverUrl)
   }, [data.serverUrl])
 
-  const isGemini = data.model.startsWith("gemini")
-  const isD1 = data.model.startsWith("d1")
+  const commitCustomHours = () => {
+    const parsed = Math.floor(Number(customHourDraft))
+    const clamped = Number.isFinite(parsed) ? Math.max(1, Math.min(8760, parsed)) : 48
+    setCustomHourDraft(String(clamped))
+    actions.setHistoryWindowHours(clamped)
+  }
+
+  const handleSelectGatewayPreset = (preset: GatewayPresetId) => {
+    performHaptic("segmentTick")
+    setGatewayMode(preset)
+    if (preset === "custom") {
+      if (gatewayDraft === GATEWAY_URL_DEFAULT_DISPLAY) {
+        setGatewayDraft("")
+      }
+      setTimeout(() => gatewayInputRef.current?.focus(), 0)
+      return
+    }
+    const url = GATEWAY_PRESET_URLS[preset]
+    setGatewayDraft(url)
+    actions.setSecrets(apiKeyDraft, toStoredGatewayUrl(url, preset))
+  }
 
   const handleAddCandidate = () => {
     const result = actions.addCandidate(newCandidate)
@@ -260,16 +310,53 @@ export function SettingsPanel({
             </div>
             <ResponsiveSelect
               nested={nested}
-              value={String(data.historyWindowHours)}
-              onValueChange={(value) => actions.setHistoryWindowHours(Number(value))}
+              value={customHourMode ? "custom" : String(data.historyWindowHours)}
+              onValueChange={(value) => {
+                if (value === "custom") {
+                  setCustomHourMode(true)
+                  setCustomHourDraft(String(data.historyWindowHours))
+                  setTimeout(() => customHourInputRef.current?.focus(), 0)
+                } else {
+                  setCustomHourMode(false)
+                  actions.setHistoryWindowHours(Number(value))
+                }
+              }}
               title={t("settings.historyWindowTitle")}
               items={[
                 { value: "24", label: t("settings.window24") },
                 { value: "48", label: t("settings.window48") },
                 { value: "72", label: t("settings.window72") },
                 { value: "168", label: t("settings.window168") },
+                { value: "custom", label: t("settings.windowCustom") },
               ]}
             />
+            {customHourMode && (
+              <div className="flex items-center gap-2 pt-1">
+                <Input
+                  ref={customHourInputRef}
+                  type="number"
+                  min={1}
+                  max={8760}
+                  step={1}
+                  inputMode="numeric"
+                  value={customHourDraft}
+                  placeholder={t("settings.windowCustomPlaceholder")}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    setCustomHourDraft(next)
+                    const parsed = Math.floor(Number(next))
+                    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 8760) {
+                      actions.setHistoryWindowHours(parsed)
+                    }
+                  }}
+                  onBlur={commitCustomHours}
+                  className="w-28"
+                />
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("settings.windowCustomUnit")}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col gap-2.5 px-4 py-3">
@@ -343,7 +430,9 @@ export function SettingsPanel({
                 type={showKey ? "text" : "password"}
                 value={apiKeyDraft}
                 onChange={(e) => setApiKeyDraft(e.target.value)}
-                onBlur={() => actions.setSecrets(apiKeyDraft, gatewayDraft)}
+                onBlur={() =>
+                  actions.setSecrets(apiKeyDraft, toStoredGatewayUrl(gatewayDraft, gatewayMode))
+                }
                 placeholder={t("settings.apiKeyPlaceholder")}
                 className="flex-1"
               />
@@ -363,7 +452,7 @@ export function SettingsPanel({
                   size="sm"
                   onClick={() => {
                     setApiKeyDraft("")
-                    actions.setSecrets("", gatewayDraft)
+                    actions.setSecrets("", toStoredGatewayUrl(gatewayDraft, gatewayMode))
                     toast.success(t("toast.keyCleared"))
                     void actions.refreshQuota()
                   }}
@@ -377,67 +466,39 @@ export function SettingsPanel({
           <div className="flex flex-col gap-2 px-4 py-3">
             <span className="text-[15px] text-foreground">{t("settings.gatewayLabel")}</span>
             <Input
+              ref={gatewayInputRef}
+              readOnly={gatewayMode !== "custom"}
               value={gatewayDraft}
-              onChange={(e) => setGatewayDraft(e.target.value)}
-              onBlur={() => actions.setSecrets(apiKeyDraft, gatewayDraft)}
+              onChange={(e) => {
+                setGatewayMode("custom")
+                setGatewayDraft(e.target.value)
+              }}
+              onBlur={() =>
+                actions.setSecrets(apiKeyDraft, toStoredGatewayUrl(gatewayDraft, gatewayMode))
+              }
               placeholder={t("settings.gatewayPlaceholder")}
             />
             <div className="flex flex-wrap gap-1.5">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => {
-                  setGatewayDraft("")
-                  actions.setSecrets(apiKeyDraft, "")
-                }}
-              >
-                {t("settings.gatewayDefault")}
-              </Button>
-              {isGemini ? (
+              {(
+                [
+                  { id: "default", label: t("settings.gatewayDefault") },
+                  { id: "jev", label: t("settings.gatewayJev") },
+                  { id: "gemini", label: t("settings.gatewayGemini") },
+                  { id: "d1", label: t("settings.gatewayD1") },
+                  { id: "custom", label: t("settings.gatewayCustom") },
+                ] as const
+              ).map((opt) => (
                 <Button
+                  key={opt.id}
                   type="button"
-                  variant="secondary"
+                  variant={gatewayMode === opt.id ? "default" : "secondary"}
                   size="sm"
                   className="h-7 text-xs"
-                  onClick={() => {
-                    const url = "https://generativelanguage.googleapis.com/v1beta/decisions"
-                    setGatewayDraft(url)
-                    actions.setSecrets(apiKeyDraft, url)
-                  }}
+                  onClick={() => handleSelectGatewayPreset(opt.id)}
                 >
-                  {t("settings.gatewayGemini")}
+                  {opt.label}
                 </Button>
-              ) : isD1 ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => {
-                    const url = "https://api.liquid.ai/decisions"
-                    setGatewayDraft(url)
-                    actions.setSecrets(apiKeyDraft, url)
-                  }}
-                >
-                  {t("settings.gatewayLiquid")}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => {
-                    const url = "https://ai-gateway.vercel.sh/typesafe"
-                    setGatewayDraft(url)
-                    actions.setSecrets(apiKeyDraft, url)
-                  }}
-                >
-                  {t("settings.gatewayVercel")}
-                </Button>
-              )}
+              ))}
             </div>
           </div>
         </GroupedList>
@@ -479,6 +540,14 @@ export function SettingsPanel({
 
       <SettingsSection title={t("settings.sectionBackup")}>
         <GroupedList inset="edge">
+          {actions.openIntro && (
+            <GroupedListItem
+              icon={<BookOpen className="size-4" />}
+              title={t("settings.openIntro")}
+              chevron
+              onClick={actions.openIntro}
+            />
+          )}
           <GroupedListItem
             icon={<Download className="size-4" />}
             title={t("settings.exportJson")}

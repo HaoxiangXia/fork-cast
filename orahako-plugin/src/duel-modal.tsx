@@ -12,11 +12,27 @@ interface DuelModalProps {
   readonly onAccept: () => void
 }
 
-const WHEEL_COLORS = ["#D73318", "#C27911", "#1A241E", "#0284C7"]
+const WHEEL_COLORS = ["#B8271B", "#B5893A"]
+
+function resolveDuelPair(
+  contenders: readonly string[],
+  winner: string | null
+): readonly [string, string] {
+  const clean = contenders.filter(Boolean)
+  let pair = clean.slice(0, 2)
+  if (pair.length === 2 && winner && !pair.includes(winner)) {
+    pair = [pair[0]!, winner]
+  } else if (pair.length < 2) {
+    const first = winner || pair[0] || "A"
+    const second = pair.find((c) => c !== first) || "B"
+    pair = [first, second]
+  }
+  return [pair[0]!, pair[1]!]
+}
 
 function drawDuelWheel(
   canvas: HTMLCanvasElement | null,
-  contenders: readonly string[],
+  pair: readonly [string, string],
   rotation: number
 ): void {
   if (!canvas) return
@@ -26,7 +42,7 @@ function drawDuelWheel(
   const cx = canvas.width / 2
   const cy = canvas.height / 2
   const r = cx - 4
-  const n = Math.max(contenders.length, 2)
+  const n = 2
   const arc = (2 * Math.PI) / n
 
   ctx.clearRect(0, 0, canvas.width, canvas.height)
@@ -34,13 +50,13 @@ function drawDuelWheel(
   for (let i = 0; i < n; i += 1) {
     const angle = rotation + i * arc
     ctx.beginPath()
-    ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length] ?? "#D73318"
+    ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length] ?? "#B8271B"
     ctx.moveTo(cx, cy)
     ctx.arc(cx, cy, r, angle, angle + arc)
     ctx.lineTo(cx, cy)
     ctx.fill()
 
-    ctx.strokeStyle = "#FFFFFF"
+    ctx.strokeStyle = "#FBF5E6"
     ctx.lineWidth = 2
     ctx.stroke()
 
@@ -48,20 +64,20 @@ function drawDuelWheel(
     ctx.translate(cx, cy)
     ctx.rotate(angle + arc / 2)
     ctx.textAlign = "right"
-    ctx.fillStyle = "#FFFFFF"
+    ctx.fillStyle = "#FFFDF5"
     ctx.font = "900 14px sans-serif"
-    ctx.shadowColor = "rgba(0,0,0,0.5)"
+    ctx.shadowColor = "rgba(0,0,0,0.55)"
     ctx.shadowBlur = 4
-    const label = contenders[i] ?? `#${i + 1}`
+    const label = pair[i] ?? `#${i + 1}`
     ctx.fillText(label.length > 8 ? `${label.slice(0, 7)}…` : label, r - 16, 5)
     ctx.restore()
   }
 
   ctx.beginPath()
   ctx.arc(cx, cy, 14, 0, 2 * Math.PI)
-  ctx.fillStyle = "#FFFFFF"
+  ctx.fillStyle = "#D8B979"
   ctx.fill()
-  ctx.strokeStyle = "#1E2721"
+  ctx.strokeStyle = "#423010"
   ctx.lineWidth = 3
   ctx.stroke()
 }
@@ -81,11 +97,9 @@ export function DuelModal({
   const [settled, setSettled] = useState(false)
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
 
-  const displayContenders =
-    contenders.length >= 2
-      ? contenders
-      : [contenders[0] ?? "A", contenders[1] ?? winner ?? "B"]
-  const resolvedWinner = winner ?? displayContenders[0] ?? ""
+  const displayPair = resolveDuelPair(contenders, winner)
+  const resolvedWinner =
+    winner && displayPair.includes(winner) ? winner : displayPair[0]
 
   useEffect(() => {
     if (!open) {
@@ -102,18 +116,18 @@ export function DuelModal({
     setSettled(false)
     setActiveIndex(null)
     const id = requestAnimationFrame(() => {
-      drawDuelWheel(canvasRef.current, displayContenders, 0)
+      drawDuelWheel(canvasRef.current, displayPair, 0)
     })
     return () => cancelAnimationFrame(id)
-  }, [open, displayContenders.join("|")])
+  }, [open, displayPair[0], displayPair[1]])
 
   const handleSpin = useCallback(() => {
     if (spinning || settled) return
     setSpinning(true)
     performHaptic("dragStart")
 
-    const targetIndex = Math.max(0, displayContenders.indexOf(resolvedWinner))
-    const n = displayContenders.length
+    const targetIndex = Math.max(0, displayPair.indexOf(resolvedWinner))
+    const n = 2
     const arc = (2 * Math.PI) / n
     const targetMiddle = -Math.PI / 2 - (targetIndex * arc + arc / 2)
     const finalAngle = 6 * 2 * Math.PI + targetMiddle
@@ -126,7 +140,7 @@ export function DuelModal({
       const elapsed = now - startTime
       const progress = Math.min(elapsed / duration, 1)
       const ease = 1 - Math.pow(1 - progress, 3)
-      drawDuelWheel(canvasRef.current, displayContenders, ease * finalAngle)
+      drawDuelWheel(canvasRef.current, displayPair, ease * finalAngle)
 
       const tick = Math.floor(elapsed / 120)
       if (tick !== lastTick && progress < 0.94) {
@@ -147,12 +161,12 @@ export function DuelModal({
     }
 
     rafRef.current = requestAnimationFrame(animate)
-  }, [displayContenders, performHaptic, resolvedWinner, settled, spinning])
+  }, [displayPair, performHaptic, resolvedWinner, settled, spinning])
 
   if (!open) return null
 
-  const c0 = displayContenders[0] ?? "A"
-  const c1 = displayContenders[1] ?? "B"
+  const c0 = displayPair[0]
+  const c1 = displayPair[1]
   const isZeroWinner = resolvedWinner === c0
 
   return (
@@ -162,9 +176,11 @@ export function DuelModal({
         if (e.target === e.currentTarget && !spinning) onClose()
       }}
     >
-      <div className="fc-modal-box" style={{ textAlign: "center", maxWidth: "420px" }}>
-        <div className="fc-modal-head" style={{ background: "#18221B" }}>
-          <span>{t("duel.title")}</span>
+      <div className="fc-modal-box fc-modal-machine" style={{ textAlign: "center", maxWidth: "420px" }}>
+        <div className="fc-modal-head">
+          <div className="fc-modal-head-title-wrap">
+            <span className="fc-modal-title-text">{t("duel.title")}</span>
+          </div>
           <button
             type="button"
             className="fc-modal-close"
@@ -213,7 +229,7 @@ export function DuelModal({
           </div>
 
           {settled && (
-            <div>
+            <div className="fc-duel-winner-card">
               <div className="fc-winner-stamp">{t("duel.winnerPrefix")}</div>
               <div className="fc-winner-dish-title">{resolvedWinner}</div>
             </div>
@@ -223,9 +239,9 @@ export function DuelModal({
             {!settled ? (
               <button
                 type="button"
-                className="fc-btn-slap"
+                className="fc-btn-register-plunger"
                 disabled={spinning}
-                style={{ width: "100%", height: "50px", fontSize: "15px", letterSpacing: "1px" }}
+                style={{ width: "100%", height: "50px", fontSize: "16px", letterSpacing: "3px" }}
                 onClick={handleSpin}
               >
                 {spinning ? t("duel.spinning") : t("duel.spin")}
@@ -234,7 +250,7 @@ export function DuelModal({
               <button
                 type="button"
                 className="fc-btn-eat"
-                style={{ width: "100%", height: "54px", fontSize: "16px", fontWeight: 800 }}
+                style={{ width: "100%", height: "52px", fontSize: "15px", fontWeight: 800 }}
                 onClick={() => {
                   performHaptic("confirm")
                   onAccept()

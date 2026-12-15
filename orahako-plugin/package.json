@@ -3,7 +3,7 @@
   "version": "1.0.1",
   "private": true,
   "type": "module",
-  "description": "Orahako API v1 plugin for Fork-Cast (吃什么)",
+  "description": "Orahako API v1 plugin for Fork-Cast (吃了么)",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "pack": "orahako pack .",

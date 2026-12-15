@@ -68,6 +68,22 @@ function ForkCastSettingsPage({
   )
 }
 
+function normalizeDuelPair(
+  alternatives: readonly string[],
+  primary: string | null
+): readonly [string, string] {
+  const clean = alternatives.filter(Boolean)
+  let pair = clean.slice(0, 2)
+  if (pair.length === 2 && primary && !pair.includes(primary)) {
+    pair = [pair[0]!, primary]
+  } else if (pair.length < 2) {
+    const first = primary || pair[0] || "选项 A"
+    const second = pair.find((c) => c !== first) || "选项 B"
+    pair = [first, second]
+  }
+  return [pair[0]!, pair[1]!]
+}
+
 function buildTicketStampMeta(): { readonly serial: string; readonly timeStr: string } {
   const now = new Date()
   const yyyy = now.getFullYear()
@@ -188,13 +204,9 @@ export const forkCastPlugin = definePlugin({
         sessionStore.actions.setDecision(result, craving, serial, timeStr)
 
         if (result.verdict === "dilemma_duel") {
-          const contenders =
-            result.alternatives.length >= 2
-              ? result.alternatives
-              : result.primary
-                ? [result.primary, ...result.alternatives]
-                : []
-          sessionStore.actions.openDuel(contenders, result.primary)
+          const pair = normalizeDuelPair(result.alternatives, result.primary)
+          const winner = result.primary && pair.includes(result.primary) ? result.primary : pair[0]
+          sessionStore.actions.openDuel(pair, winner)
           haptics?.perform("tap")
         } else {
           haptics?.perform("confirm")
@@ -262,13 +274,25 @@ export const forkCastPlugin = definePlugin({
         secretStore.actions.setSecrets(apiKey, gatewayBaseUrl),
       importBackup: (payload) => dataStore.actions.importBackup(payload),
       refreshQuota,
+      openIntro: () => {
+        sessionStore.actions.setSettingsOpen(false)
+        sessionStore.actions.openWelcome()
+      },
+    }
+
+    const globalSettingsActions: SettingsPanelActions = {
+      ...settingsActions,
+      openIntro: () => {
+        sessionStore.actions.openWelcome()
+        router.push(FORK_CAST_ROUTE)
+      },
     }
 
     ui.registerPage(
       {
         id: "index",
         route: FORK_CAST_ROUTE,
-        title: "吃什么",
+        title: "吃了么",
         titleKey: "page.title",
         requiresProvider: false,
         dictionary: forkCastDictionary,
@@ -278,6 +302,7 @@ export const forkCastPlugin = definePlugin({
           hooks: {
             secrets: secretStore.source,
             session: sessionStore.source,
+            hydrated: dataStore.hydrated,
           },
           iconUrl: assets?.url("assets/icon.png"),
           submitDecision,
@@ -289,19 +314,22 @@ export const forkCastPlugin = definePlugin({
           openDuel: () => {
             const current = sessionStore.source.getSnapshot().lastDecision
             if (!current) return
-            const contenders =
-              current.alternatives.length >= 2
-                ? current.alternatives
-                : current.primary
-                  ? [current.primary, ...current.alternatives]
-                  : []
-            sessionStore.actions.openDuel(contenders, current.primary)
+            const pair = normalizeDuelPair(current.alternatives, current.primary)
+            const winner =
+              current.primary && pair.includes(current.primary) ? current.primary : pair[0]
+            sessionStore.actions.openDuel(pair, winner)
           },
           closeDuel: () => sessionStore.actions.closeDuel(),
           openShare: () => sessionStore.actions.openShare(),
           closeShare: () => sessionStore.actions.closeShare(),
           openSettings: () => sessionStore.actions.setSettingsOpen(true),
           closeSettings: () => sessionStore.actions.setSettingsOpen(false),
+          openWelcome: () => sessionStore.actions.openWelcome(),
+          closeWelcome: () => {
+            dataStore.actions.setWelcomeSeen(true)
+            sessionStore.actions.closeWelcome()
+          },
+          setCandidates: (list) => dataStore.actions.setCandidates(list),
           restoreExclusion: (dish) => sessionStore.actions.removeExclusion(dish),
           settingsActions,
         }),
@@ -314,7 +342,7 @@ export const forkCastPlugin = definePlugin({
     settings.registerCategory(
       {
         id: FORK_CAST_SETTINGS_CATEGORY_ID,
-        title: "吃什么",
+        title: "吃了么",
         titleKey: "settings.title",
         description: "常吃清单、防腻回溯窗口、决策模型与服务端点",
         descriptionKey: "settings.description",
@@ -326,7 +354,7 @@ export const forkCastPlugin = definePlugin({
           hooks: {
             secrets: secretStore.source,
           },
-          settingsActions,
+          settingsActions: globalSettingsActions,
         }),
       },
       ForkCastSettingsPage
@@ -334,6 +362,14 @@ export const forkCastPlugin = definePlugin({
 
     const unsubBackGuard = router.registerBackGuard(() => {
       const s = sessionStore.source.getSnapshot()
+      if (s.welcomeOpen) {
+        if (dataStore.source.getSnapshot().candidates.length === 0) {
+          return false
+        }
+        dataStore.actions.setWelcomeSeen(true)
+        sessionStore.actions.closeWelcome()
+        return false
+      }
       if (s.settingsOpen) {
         sessionStore.actions.setSettingsOpen(false)
         return false

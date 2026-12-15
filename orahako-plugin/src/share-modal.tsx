@@ -87,23 +87,15 @@ export function ShareModal({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="fc-modal-box" style={{ maxWidth: "440px" }}>
+      <div className="fc-modal-box fc-modal-machine" style={{ maxWidth: "440px" }}>
         <div className="fc-modal-head">
-          <span>{t("share.title")}</span>
+          <span className="fc-modal-title-text">{t("share.title")}</span>
           <button type="button" className="fc-modal-close" onClick={onClose}>
             ✕
           </button>
         </div>
         <div className="fc-modal-content" style={{ padding: "16px", gap: "14px" }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              overflowY: "auto",
-              maxHeight: "420px",
-              padding: "4px",
-            }}
-          >
+          <div className="fc-share-preview-felt">
             <TicketPaper
               decision={decision}
               serialNo={serialNo}
@@ -112,14 +104,14 @@ export function ShareModal({
               t={t}
             />
           </div>
-          <div style={{ fontSize: "11px", color: "#59675F", textAlign: "center" }}>
+          <div style={{ fontSize: "11.5px", color: "#D8C9AA", textAlign: "center" }}>
             {t("share.hint")}
           </div>
           <div style={{ display: "flex", gap: "8px" }}>
             <button
               type="button"
               className="fc-btn-eat"
-              style={{ flex: 1, height: "42px", fontSize: "13px" }}
+              style={{ flex: 1 }}
               onClick={() => {
                 performHaptic("tap")
                 void onCopyLink(decision)
@@ -129,9 +121,9 @@ export function ShareModal({
             </button>
             <button
               type="button"
-              className="fc-btn-revoke"
+              className="fc-btn-share-ticket"
               disabled={saving}
-              style={{ flex: 1, height: "42px", fontSize: "13px", color: "#1A241E" }}
+              style={{ flex: 1 }}
               onClick={() => void handleSaveImage()}
             >
               {saving ? t("share.savingImage") : t("share.saveImage")}

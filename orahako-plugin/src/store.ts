@@ -12,6 +12,7 @@ export interface ForkCastDataState {
   readonly serverUrl: string
   readonly model: DecisionModelId
   readonly historyWindowHours: number
+  readonly welcomeSeen: boolean
   readonly candidates: readonly string[]
   readonly history: readonly HistoryEntry[]
 }
@@ -36,6 +37,7 @@ export interface ForkCastSessionState {
   readonly blindBoxOpen: boolean
   readonly shareOpen: boolean
   readonly settingsOpen: boolean
+  readonly welcomeOpen: boolean
 }
 
 export function generateDeviceId(): string {
@@ -63,6 +65,7 @@ export const forkCastDataStore = defineStore({
     serverUrl: DEFAULT_SERVER_URL,
     model: "gemini-decision-1",
     historyWindowHours: 48,
+    welcomeSeen: false,
     candidates: [...DEFAULT_PRESET_CANDIDATES],
     history: [],
   }),
@@ -83,8 +86,24 @@ export const forkCastDataStore = defineStore({
       ctx.set((prev) => (prev.model === model ? prev : { ...prev, model }))
     },
     setHistoryWindowHours(ctx, hours: number) {
-      const safeHours = [24, 48, 72, 168].includes(hours) ? hours : 48
+      const parsed = Math.floor(Number(hours))
+      const safeHours =
+        Number.isFinite(parsed) && parsed >= 1 && parsed <= 8760 ? parsed : 48
       ctx.set((prev) => ({ ...prev, historyWindowHours: safeHours }))
+    },
+    setWelcomeSeen(ctx, seen: boolean) {
+      ctx.set((prev) => (prev.welcomeSeen === seen ? prev : { ...prev, welcomeSeen: seen }))
+    },
+    setCandidates(ctx, list: readonly string[]) {
+      const deduped: string[] = []
+      for (const item of list) {
+        const cleaned = String(item).trim()
+        if (cleaned && !deduped.includes(cleaned)) {
+          deduped.push(cleaned)
+          if (deduped.length >= CANDIDATE_POOL_CAP) break
+        }
+      }
+      ctx.set((prev) => ({ ...prev, candidates: deduped }))
     },
     addCandidate(ctx, rawName: string): "added" | "duplicate" | "full" | "empty" {
       const name = rawName.trim()
@@ -143,8 +162,14 @@ export const forkCastDataStore = defineStore({
         ...(typeof payload.serverUrl === "string" && payload.serverUrl.trim()
           ? { serverUrl: payload.serverUrl.trim().replace(/\/+$/, "") }
           : {}),
-        ...(typeof payload.historyWindowHours === "number"
-          ? { historyWindowHours: payload.historyWindowHours }
+        ...(typeof payload.historyWindowHours === "number" &&
+        Number.isFinite(payload.historyWindowHours)
+          ? {
+              historyWindowHours: Math.max(
+                1,
+                Math.min(8760, Math.floor(payload.historyWindowHours))
+              ),
+            }
           : {}),
       }))
     },
@@ -193,6 +218,7 @@ export const forkCastSessionStore = defineStore({
     blindBoxOpen: false,
     shareOpen: false,
     settingsOpen: false,
+    welcomeOpen: false,
   }),
   actions: {
     setSubmitting(ctx, isSubmitting: boolean) {
@@ -259,6 +285,12 @@ export const forkCastSessionStore = defineStore({
     },
     setSettingsOpen(ctx, open: boolean) {
       ctx.set((prev) => ({ ...prev, settingsOpen: open }))
+    },
+    openWelcome(ctx) {
+      ctx.set((prev) => ({ ...prev, welcomeOpen: true }))
+    },
+    closeWelcome(ctx) {
+      ctx.set((prev) => ({ ...prev, welcomeOpen: false }))
     },
   },
 })
