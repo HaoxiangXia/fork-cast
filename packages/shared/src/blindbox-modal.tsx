@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import type { Translator } from "@orahako/sdk"
-import { useHaptics } from "@orahako/ui-primitives"
-import type { ForkCastDictionary } from "./dictionary"
+import { useForkCastPlatform } from "./adapters"
+import type { TranslateFn } from "./types"
 
 interface BlindBoxModalProps {
   readonly open: boolean
   readonly candidates: readonly string[]
   readonly exclusions: readonly string[]
-  readonly t: Translator<ForkCastDictionary>
+  readonly t: TranslateFn
   readonly onClose: () => void
   readonly onAccept: (dish: string) => void
 }
@@ -20,7 +19,7 @@ export function BlindBoxModal({
   onClose,
   onAccept,
 }: BlindBoxModalProps): ReactNode {
-  const performHaptic = useHaptics()
+  const { performHaptic } = useForkCastPlatform()
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [rolling, setRolling] = useState(false)
   const [displayDish, setDisplayDish] = useState("")
@@ -43,14 +42,14 @@ export function BlindBoxModal({
       setSelectedDish(null)
       setDisplayDish("")
       setOffsetY(0)
-      performHaptic("reject")
+      performHaptic?.("reject")
       return
     }
 
     const chosen = available[Math.floor(Math.random() * available.length)] ?? available[0]!
     setRolling(true)
     setSelectedDish(null)
-    performHaptic("dragStart")
+    performHaptic?.("dragStart")
 
     let step = 0
     const maxSteps = 16
@@ -60,7 +59,7 @@ export function BlindBoxModal({
       const preview = available[Math.floor(Math.random() * available.length)] ?? chosen
       setDisplayDish(preview)
       setOffsetY(step % 2 === 0 ? -3 : 3)
-      performHaptic("segmentTick")
+      performHaptic?.("segmentTick")
 
       if (step < maxSteps) {
         const delay = 40 + Math.pow(step / maxSteps, 2) * 160
@@ -70,7 +69,7 @@ export function BlindBoxModal({
         setDisplayDish(chosen)
         setSelectedDish(chosen)
         setRolling(false)
-        performHaptic("confirm")
+        performHaptic?.("confirm")
       }
     }
 
@@ -88,6 +87,7 @@ export function BlindBoxModal({
       setOffsetY(0)
     }
     return clearTimer
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   if (!open) return null
@@ -155,7 +155,7 @@ export function BlindBoxModal({
                   className="fc-btn-eat"
                   style={{ flex: 1 }}
                   onClick={() => {
-                    performHaptic("confirm")
+                    performHaptic?.("confirm")
                     onAccept(selectedDish)
                   }}
                 >

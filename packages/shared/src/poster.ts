@@ -1,7 +1,5 @@
-import type { Translator } from "@orahako/sdk"
-import type { ForkCastDictionary } from "./dictionary"
 import { createQRCodeMatrix } from "./qrcode"
-import type { DecisionResponse, VerdictType } from "./types"
+import type { DecisionResponse, TranslateFn, VerdictType } from "./types"
 
 function stampColor(verdict: VerdictType): string {
   switch (verdict) {
@@ -23,7 +21,7 @@ export function renderTicketPosterBlob(options: {
   readonly serialNo: string
   readonly timestampText: string
   readonly iconUrl?: string
-  readonly t: Translator<ForkCastDictionary>
+  readonly t: TranslateFn
 }): Promise<Blob> {
   const { decision, craving, shareUrl, serialNo, timestampText, iconUrl, t } = options
 
@@ -35,7 +33,7 @@ export function renderTicketPosterBlob(options: {
       const msg = decision.message || ""
       const conf = decision.confidence ?? 0.95
       const alts = decision.alternatives ?? []
-      const stampText = t(`ticket.stamps.${decision.verdict}` as const)
+      const stampText = t(`ticket.stamps.${decision.verdict}`)
       const color = stampColor(decision.verdict)
 
       const logoImg = new Image()

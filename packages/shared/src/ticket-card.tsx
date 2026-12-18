@@ -1,15 +1,13 @@
 import type { ReactNode } from "react"
-import type { Translator } from "@orahako/sdk"
-import type { ForkCastDictionary } from "./dictionary"
 import { getQRCodePathData } from "./qrcode"
-import type { DecisionResponse, VerdictType } from "./types"
+import type { DecisionResponse, TranslateFn, VerdictType } from "./types"
 
 export interface TicketPaperProps {
   readonly decision: DecisionResponse
   readonly serialNo: string
   readonly timeStr: string
   readonly shareUrl: string
-  readonly t: Translator<ForkCastDictionary>
+  readonly t: TranslateFn
 }
 
 function getStampClass(verdict: VerdictType): string {
@@ -39,7 +37,7 @@ export function TicketPaper({
     decision.primary ??
     (decision.verdict === "impasse" ? t("ticket.dishImpasse") : t("ticket.dishIndifference"))
 
-  const stampLabel = t(`ticket.stamps.${decision.verdict}` as const)
+  const stampLabel = t(`ticket.stamps.${decision.verdict}`)
   const { viewBoxSize, path } = getQRCodePathData(shareUrl, 2)
 
   const probEntries = Object.entries(decision.probabilities ?? {})
@@ -118,7 +116,7 @@ interface TicketCardProps {
   readonly serialNo: string
   readonly timeStr: string
   readonly shareUrl: string
-  readonly t: Translator<ForkCastDictionary>
+  readonly t: TranslateFn
   readonly onAccept: (dish: string) => void
   readonly onRevoke: (dish: string) => void
   readonly onOpenShare: () => void

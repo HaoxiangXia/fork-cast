@@ -1,16 +1,14 @@
-import { defineDictionary } from "@orahako/sdk"
+import type { SupportedLocale, TranslateFn } from "./types"
 
-export const forkCastDictionary = defineDictionary({
+export const forkCastMessages = {
   zh: {
-    nav: {
-      title: "吃了么",
-    },
+    nav: { title: "吃了么" },
     page: {
       title: "吃了么",
       subtitle: "决策冰室点单机",
       blindBoxBtn: "盲盒",
       settingsBtn: "设置",
-      introBtn: "插件简介",
+      introBtn: "使用简介",
       githubLink: "GitHub 开源",
       footerTagline: "吃了么 · 随性就餐决策 · SYSTEM 1 MODEL",
     },
@@ -20,7 +18,7 @@ export const forkCastDictionary = defineDictionary({
       tagline: "一拍即合的冰室点单机——告别“今天吃什么”的内耗。",
       point1Title: "灵感一句话，直出热敏餐券",
       point1Desc:
-        "输入此刻想吃的口味、预算或心情（也可直接留空），拨动红色拨杆，决策引擎会避开近期吃腻的菜品，直接打印出餐券。",
+        "输入此刻想吃的口味、预算或心情，拨动红色拨杆，决策引擎会避开近期吃腻的菜品，直接打印出餐券。",
       point2Title: "二选一决斗 & 今日盲盒",
       point2Desc: "拿不定主意时弹出双菜品决斗盘；想彻底放空就直接“抽盲盒”。",
       point3Title: "自定你的专属候选池",
@@ -36,9 +34,12 @@ export const forkCastDictionary = defineDictionary({
       openSettingsBtn: "配置 API Key / 高级",
       startBtn: "准备好了，开始点单",
       privacySummary: "数据与隐私说明：菜单与历史仅存本机，服务端不存个人记录",
-      privacyItem1: "数据仅存本机：常吃清单与历史保存在插件隔离的 storage.local，个人 API Key 与网关存于安全存储 storage.secure；盲盒抽选纯本地执行。",
-      privacyItem2: "无状态实时决策：拍板时仅将当次想法、候选清单、临时排除与近期窗口记录发往后端实时推理，服务端不落盘保存；支持更换自建后端。",
-      privacyItem3: "每日限额匿名计数：仅在使用公共免费额度（10 次/天）时，服务端当日临时记录 IP + 随机 device_id 次数，北京时间零点后自动清理。",
+      privacyItem1:
+        "数据仅存本机：常吃清单与历史仅保存在当前设备本地（浏览器 localStorage 或插件隔离存储），个人 API Key 仅存本机；盲盒抽选纯本地执行。",
+      privacyItem2:
+        "无状态实时决策：拍板时仅将当次想法、候选清单、临时排除与近期窗口记录发往后端实时推理，服务端不落盘保存；支持更换自建后端。",
+      privacyItem3:
+        "每日限额匿名计数：仅在使用公共免费额度（10 次/天）时，服务端当日临时记录 IP + 随机 device_id 次数用于限流，北京时间零点后自动清理。",
     },
     status: {
       quotaByok: "个人 Key (无限制)",
@@ -75,6 +76,13 @@ export const forkCastDictionary = defineDictionary({
         random: "随便都行",
         randomText: "随便来个，吃啥都行无所谓",
       },
+    },
+    sharedBanner: {
+      title: "来自好友的就餐拍板：【{dish}】",
+      desc: "好友决策依据：“{quote}”",
+      defaultQuote: "随性拍板",
+      adopt: "跟着吃同款",
+      dismiss: "我要自己拍板",
     },
     ticket: {
       brand: "吃了么 · 冰室点餐联单",
@@ -142,7 +150,7 @@ export const forkCastDictionary = defineDictionary({
     settings: {
       title: "个人设置与菜单",
       description: "常吃清单、防腻回溯窗口、决策模型与服务端点",
-      openIntro: "重新查看插件简介",
+      openIntro: "重新查看使用简介",
       sectionPool: "个人候选池 (常吃清单)",
       poolPlaceholder: "新增常吃菜品 / 餐馆名",
       poolAdd: "添加",
@@ -169,14 +177,14 @@ export const forkCastDictionary = defineDictionary({
       modelD1: "D1 (Liquid AI)",
       apiKeyLabel: "个人 API Key（可选）",
       apiKeyPlaceholder: "留空使用公共免费额度",
-      apiKeyHint: "个人 Key 仅保存在当前设备本地安全存储，服务端不留存，仅请求时透传。",
+      apiKeyHint: "个人 Key 仅保存在当前设备本地，服务端不留存，仅请求时透传。",
       apiKeyClear: "清除",
       showKey: "显示",
       hideKey: "隐藏",
       advancedToggle: "展开高级设置",
       advancedCollapse: "收起高级设置",
       gatewayLabel: "模型网关地址 (可选):",
-      gatewayPlaceholder: "https://eat.march7th.codes 或输入自定义 URL",
+      gatewayPlaceholder: "https://eat.march7th.codes 或输入自定义 HTTPS URL",
       gatewayDefault: "默认 (eat.march7th.codes)",
       gatewayJev: "Jev",
       gatewayGemini: "Gemini",
@@ -186,7 +194,7 @@ export const forkCastDictionary = defineDictionary({
       serverUrlLabel: "后端服务地址",
       serverUrlPlaceholder: "https://eat.march7th.codes",
       serverUrlReset: "恢复默认站点",
-      serverUrlHint: "支持自建 Fork-Cast 服务地址（需启用 CORS）",
+      serverUrlHint: "支持自建 Fork-Cast 服务地址",
       sectionBackup: "备份与恢复",
       exportJson: "导出配置备份 (JSON)",
       importJson: "导入配置备份",
@@ -198,6 +206,7 @@ export const forkCastDictionary = defineDictionary({
       quotaExhausted: "今日 10 次免费额度已用尽，请在设置中配置个人 API Key！",
       requestFailed: "请求失败：{reason}",
       accepted: "已选定：【{name}】",
+      sharedAdopted: "已将【{name}】加入今日就餐足迹！",
       revoked: "已撤销【{name}】，本次已临时排除",
       exclusionRestored: "已恢复【{name}】",
       candidateAdded: "已添加【{name}】",
@@ -220,15 +229,13 @@ export const forkCastDictionary = defineDictionary({
     },
   },
   en: {
-    nav: {
-      title: "Fork-Cast",
-    },
+    nav: { title: "Fork-Cast" },
     page: {
       title: "Fork-Cast",
       subtitle: "DINER ORDER DESK",
       blindBoxBtn: "Blind Box",
       settingsBtn: "Settings",
-      introBtn: "Plugin Guide",
+      introBtn: "Quick Guide",
       githubLink: "Open Source on GitHub",
       footerTagline: "Fork-Cast · Spontaneous Dining · SYSTEM 1 MODEL",
     },
@@ -238,7 +245,7 @@ export const forkCastDictionary = defineDictionary({
       tagline: "Decide what to eat in seconds — no overthinking.",
       point1Title: "One-Line Craving -> Instant Ticket",
       point1Desc:
-        "Type a craving, mood, or leave blank, then pull the lever. The engine avoids recent repeats and prints a receipt.",
+        "Type a craving, mood, or budget, then pull the lever. The engine avoids recent repeats and prints a receipt.",
       point2Title: "2-Way Duel & Blind Box",
       point2Desc:
         "Stuck between two favorites? Use the 2-way duel. Or spin the Blind Box for pure spontaneity.",
@@ -255,9 +262,12 @@ export const forkCastDictionary = defineDictionary({
       openSettingsBtn: "API Key & Advanced",
       startBtn: "Ready, Let's Eat",
       privacySummary: "Data & Privacy: Menu & history stay local; server keeps no personal logs",
-      privacyItem1: "Local-First Storage: Your menu pool and history stay in isolated plugin storage.local; personal API keys stay in storage.secure. Blind Box runs 100% locally.",
-      privacyItem2: "Stateless Inference: Only your current craving, candidate list, exclusions, and window history are sent for live inference without server persistence. Custom server URLs are supported.",
-      privacyItem3: "Anonymous Quota Counter: Only when using the shared daily quota (10/day), the server temporarily counts IP + random device_id per Beijing day and purges expired days automatically.",
+      privacyItem1:
+        "Local-First Storage: Your menu pool, history, and personal API keys stay strictly on this device. Blind Box runs 100% locally.",
+      privacyItem2:
+        "Stateless Inference: Only your current craving, candidate list, exclusions, and window history are sent for live inference without server persistence.",
+      privacyItem3:
+        "Anonymous Quota Counter: Only when using the shared daily quota (10/day), the server temporarily counts IP + random device_id per Beijing day and purges expired days automatically.",
     },
     status: {
       quotaByok: "Personal Key (Unlimited)",
@@ -294,6 +304,13 @@ export const forkCastDictionary = defineDictionary({
         random: "Anything Goes",
         randomText: "Anything is fine, surprise me",
       },
+    },
+    sharedBanner: {
+      title: "Friend's Pick: [{dish}]",
+      desc: "Rationale: “{quote}”",
+      defaultQuote: "Spontaneous pick",
+      adopt: "Eat This Too",
+      dismiss: "Decide My Own",
     },
     ticket: {
       brand: "FORK-CAST · DINER ORDER SLIP",
@@ -361,7 +378,7 @@ export const forkCastDictionary = defineDictionary({
     settings: {
       title: "Settings & Menu Pool",
       description: "Candidate pool, cooldown window, decision model, and server URL",
-      openIntro: "View Plugin Guide",
+      openIntro: "View Quick Guide",
       sectionPool: "Candidate Pool",
       poolPlaceholder: "Add dish or restaurant",
       poolAdd: "Add",
@@ -388,14 +405,14 @@ export const forkCastDictionary = defineDictionary({
       modelD1: "D1 (Liquid AI)",
       apiKeyLabel: "Personal API Key (Optional)",
       apiKeyPlaceholder: "Leave empty to use shared daily quota",
-      apiKeyHint: "Stored locally in secure storage only; never persisted on the server.",
+      apiKeyHint: "Stored locally on this device only; never persisted on the server.",
       apiKeyClear: "Clear",
       showKey: "Show",
       hideKey: "Hide",
       advancedToggle: "Advanced Gateway",
       advancedCollapse: "Hide Gateway",
       gatewayLabel: "Gateway Base URL (Optional):",
-      gatewayPlaceholder: "https://eat.march7th.codes or custom URL",
+      gatewayPlaceholder: "https://eat.march7th.codes or custom HTTPS URL",
       gatewayDefault: "Default (eat.march7th.codes)",
       gatewayJev: "Jev",
       gatewayGemini: "Gemini",
@@ -405,7 +422,7 @@ export const forkCastDictionary = defineDictionary({
       serverUrlLabel: "Backend Server URL",
       serverUrlPlaceholder: "https://eat.march7th.codes",
       serverUrlReset: "Reset Default",
-      serverUrlHint: "Supports self-hosted Fork-Cast instances with CORS enabled",
+      serverUrlHint: "Supports self-hosted Fork-Cast instances",
       sectionBackup: "Backup & Restore",
       exportJson: "Export JSON Backup",
       importJson: "Import JSON Backup",
@@ -417,6 +434,7 @@ export const forkCastDictionary = defineDictionary({
       quotaExhausted: "Daily free quota reached. Configure your own API key in settings!",
       requestFailed: "Request failed: {reason}",
       accepted: "Picked: [{name}]",
+      sharedAdopted: "Added [{name}] to today's meal history!",
       revoked: "Excluded [{name}] for this session",
       exclusionRestored: "Restored [{name}]",
       candidateAdded: "Added [{name}]",
@@ -438,6 +456,26 @@ export const forkCastDictionary = defineDictionary({
       keyCleared: "Personal API key cleared",
     },
   },
-})
+} as const
 
-export type ForkCastDictionary = typeof forkCastDictionary
+export type ForkCastMessages = typeof forkCastMessages
+
+export function createTranslator(locale: SupportedLocale = "zh"): TranslateFn {
+  const dict = forkCastMessages[locale] ?? forkCastMessages.zh
+  return (key, params) => {
+    const parts = key.split(".")
+    let cur: unknown = dict
+    for (const p of parts) {
+      if (cur && typeof cur === "object" && p in cur) {
+        cur = (cur as Record<string, unknown>)[p]
+      } else {
+        return key
+      }
+    }
+    if (typeof cur !== "string") return key
+    if (!params) return cur
+    return cur.replace(/\{(\w+)\}/g, (_, k: string) =>
+      k in params ? String(params[k]) : `{${k}}`
+    )
+  }
+}

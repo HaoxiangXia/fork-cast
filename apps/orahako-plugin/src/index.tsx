@@ -1,5 +1,5 @@
-import "./machine.css"
-import type { ReactNode } from "react"
+import "@fork-cast/shared/machine.css"
+import { useMemo, type ReactNode } from "react"
 import { UtensilsCrossed } from "lucide-react"
 import { toast } from "sonner"
 import {
@@ -7,12 +7,26 @@ import {
   type DerivedComponentProps,
   type ObservableSource,
 } from "@orahako/sdk"
+import { useHaptics, useSaveImage } from "@orahako/ui-primitives"
 import {
+  buildTicketStampMeta,
   fetchQuotaStatus,
   ForkCastApiError,
+  ForkCastPlatformProvider,
+  ForkCastView,
+  generateDeviceId,
+  getRecentHistoryForApi,
+  normalizeDuelPair,
   normalizeServerUrl,
   requestDecision,
-} from "./api"
+  sanitizeShareUrl,
+  type DecisionResponse,
+  type ForkCastPlatformAdapter,
+  type ForkCastSecretState,
+  type ForkCastSessionState,
+  type HttpSendFn,
+  type SettingsActions,
+} from "@fork-cast/shared"
 import { forkCastDictionary, type ForkCastDictionary } from "./dictionary"
 import {
   FORK_CAST_INJECT,
@@ -22,81 +36,99 @@ import {
   forkCastManifest,
   forkCastNavSpec,
 } from "./meta"
-import { ForkCastPage, type ForkCastPageInject } from "./page"
-import { SettingsPanel, type SettingsPanelActions } from "./settings-panel"
 import {
   forkCastDataStore,
   forkCastSecretStore,
   forkCastSessionStore,
-  generateDeviceId,
-  getRecentHistoryForApi,
   type ForkCastDataStoreInstance,
-  type ForkCastSecretState,
 } from "./store"
-import type { DecisionResponse } from "./types"
 
-interface ForkCastSettingsInject {
+interface ForkCastPageInject {
   readonly hooks: {
     readonly secrets: ObservableSource<ForkCastSecretState>
+    readonly session: ObservableSource<ForkCastSessionState>
+    readonly hydrated: ObservableSource<boolean>
   }
-  readonly settingsActions: SettingsPanelActions
+  readonly iconUrl?: string
+  readonly submitDecision: (craving: string) => Promise<boolean>
+  readonly acceptDish: (dish: string) => void
+  readonly revokeDish: (dish: string) => void
+  readonly copyShareText: (decision: DecisionResponse) => Promise<void>
+  readonly openBlindBox: () => void
+  readonly closeBlindBox: () => void
+  readonly openDuel: () => void
+  readonly closeDuel: () => void
+  readonly openShare: () => void
+  readonly closeShare: () => void
+  readonly openSettings: () => void
+  readonly closeSettings: () => void
+  readonly openWelcome: () => void
+  readonly closeWelcome: () => void
+  readonly setCandidates: (list: readonly string[]) => void
+  readonly restoreExclusion: (dish: string) => void
+  readonly settingsActions: SettingsActions
 }
 
-type ForkCastSettingsPageProps = DerivedComponentProps<
+type ForkCastPageProps = DerivedComponentProps<
   Record<string, never>,
   ForkCastDictionary,
   undefined,
   ForkCastDataStoreInstance,
-  ForkCastSettingsInject
+  ForkCastPageInject
 >
 
-function ForkCastSettingsPage({
-  t,
-  useStore,
-  useSecrets,
-  settingsActions,
-}: ForkCastSettingsPageProps): ReactNode {
-  const data = useStore()
-  const secrets = useSecrets()
-  return (
-    <SettingsPanel
-      data={data}
-      secrets={secrets}
-      actions={settingsActions}
-      t={t}
-    />
+function ForkCastPluginPage(props: ForkCastPageProps): ReactNode {
+  const performHaptic = useHaptics()
+  const saveImage = useSaveImage()
+  const data = props.useStore()
+  const secrets = props.useSecrets()
+  const session = props.useSession()
+  const hydrated = props.useHydrated()
+
+  const adapter = useMemo<ForkCastPlatformAdapter>(
+    () => ({
+      performHaptic: (kind) => performHaptic(kind),
+      notify: (kind, message) => {
+        if (kind === "success") toast.success(message)
+        else if (kind === "error") toast.error(message)
+        else toast.info(message)
+      },
+      saveImage: saveImage ?? undefined,
+    }),
+    [performHaptic, saveImage]
   )
-}
 
-function normalizeDuelPair(
-  alternatives: readonly string[],
-  primary: string | null
-): readonly [string, string] {
-  const clean = alternatives.filter(Boolean)
-  let pair = clean.slice(0, 2)
-  if (pair.length === 2 && primary && !pair.includes(primary)) {
-    pair = [pair[0]!, primary]
-  } else if (pair.length < 2) {
-    const first = primary || pair[0] || "选项 A"
-    const second = pair.find((c) => c !== first) || "选项 B"
-    pair = [first, second]
-  }
-  return [pair[0]!, pair[1]!]
-}
-
-function buildTicketStampMeta(): { readonly serial: string; readonly timeStr: string } {
-  const now = new Date()
-  const yyyy = now.getFullYear()
-  const mm = String(now.getMonth() + 1).padStart(2, "0")
-  const dd = String(now.getDate()).padStart(2, "0")
-  const hh = String(now.getHours()).padStart(2, "0")
-  const min = String(now.getMinutes()).padStart(2, "0")
-  const ss = String(now.getSeconds()).padStart(2, "0")
-  const rand = Math.floor(1000 + Math.random() * 9000)
-  return {
-    serial: `FC-${yyyy}${mm}${dd}-${rand}`,
-    timeStr: `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`,
-  }
+  return (
+    <ForkCastPlatformProvider adapter={adapter}>
+      <ForkCastView
+        data={data}
+        secrets={secrets}
+        session={session}
+        hydrated={hydrated}
+        t={(key, params) => props.t(key as never, params as never)}
+        iconUrl={props.iconUrl}
+        shareOrigin={normalizeServerUrl(data.serverUrl)}
+        showServerUrlEditor
+        submitDecision={props.submitDecision}
+        acceptDish={props.acceptDish}
+        revokeDish={props.revokeDish}
+        copyShareText={props.copyShareText}
+        openBlindBox={props.openBlindBox}
+        closeBlindBox={props.closeBlindBox}
+        openDuel={props.openDuel}
+        closeDuel={props.closeDuel}
+        openShare={props.openShare}
+        closeShare={props.closeShare}
+        openSettings={props.openSettings}
+        closeSettings={props.closeSettings}
+        openWelcome={props.openWelcome}
+        closeWelcome={props.closeWelcome}
+        setCandidates={props.setCandidates}
+        restoreExclusion={props.restoreExclusion}
+        settingsActions={props.settingsActions}
+      />
+    </ForkCastPlatformProvider>
+  )
 }
 
 export const forkCastPlugin = definePlugin({
@@ -113,6 +145,22 @@ export const forkCastPlugin = definePlugin({
     const secretStore = forkCastSecretStore.create(storage)
     const sessionStore = forkCastSessionStore.create()
 
+    const httpSend: HttpSendFn = async (req) => {
+      const res = await http.send({
+        method: req.method,
+        url: req.url,
+        headers: { ...req.headers },
+        body: req.body,
+        redirect: "follow",
+        timeoutMs: req.timeoutMs,
+        transport: "direct",
+      })
+      return {
+        status: res.status,
+        text: () => res.text(),
+      }
+    }
+
     const ensureDeviceId = (): string => {
       const current = dataStore.source.getSnapshot().deviceId
       if (current) return current
@@ -123,18 +171,15 @@ export const forkCastPlugin = definePlugin({
 
     const refreshQuota = async (): Promise<void> => {
       if (disposed) return
-      const secrets = secretStore.source.getSnapshot()
-      if (secrets.apiKey.trim()) return
-
+      if (secretStore.source.getSnapshot().apiKey.trim()) return
       const data = dataStore.source.getSnapshot()
-      const deviceId = ensureDeviceId()
       try {
-        const quota = await fetchQuotaStatus(http, data.serverUrl, deviceId)
+        const quota = await fetchQuotaStatus(httpSend, data.serverUrl, ensureDeviceId(), "orahako-plugin")
         if (!disposed) {
           sessionStore.actions.setQuota(quota.remaining, quota.limit)
         }
       } catch {
-        // Offline or unreachable server keeps cached/default quota display.
+        // Keep cached display offline
       }
     }
 
@@ -161,7 +206,6 @@ export const forkCastPlugin = definePlugin({
         sessionStore.actions.setSettingsOpen(true)
         return false
       }
-
       const hasByok = Boolean(secrets.apiKey.trim())
       if (!hasByok && session.quotaRemaining <= 0) {
         haptics?.perform("reject")
@@ -170,32 +214,32 @@ export const forkCastPlugin = definePlugin({
         return false
       }
 
-      const deviceId = ensureDeviceId()
       sessionStore.actions.setSubmitting(true)
       try {
-        const result = await requestDecision(http, data.serverUrl, {
-          craving,
-          exclusions: session.exclusions,
-          candidates: data.candidates,
-          recent_history: getRecentHistoryForApi(data.history, data.historyWindowHours),
-          api_key: secrets.apiKey.trim() || null,
-          base_url: secrets.gatewayBaseUrl.trim() || null,
-          model: hasByok ? data.model : "gemini-decision-1",
-          device_id: deviceId,
-          history_window_hours: data.historyWindowHours,
-        })
-
+        const result = await requestDecision(
+          httpSend,
+          data.serverUrl,
+          {
+            craving,
+            exclusions: session.exclusions,
+            candidates: data.candidates,
+            recent_history: getRecentHistoryForApi(data.history, data.historyWindowHours),
+            api_key: secrets.apiKey.trim() || null,
+            base_url: secrets.gatewayBaseUrl.trim() || null,
+            model: hasByok ? data.model : "gemini-decision-1",
+            device_id: ensureDeviceId(),
+            history_window_hours: data.historyWindowHours,
+          },
+          "orahako-plugin"
+        )
         if (disposed) return false
 
-        if (
-          typeof result.quota_remaining === "number" &&
-          typeof result.quota_limit === "number"
-        ) {
-          sessionStore.actions.setQuota(result.quota_remaining, result.quota_limit)
-        } else if (typeof result.quota_remaining === "number") {
-          sessionStore.actions.setQuota(result.quota_remaining, session.quotaLimit)
+        if (typeof result.quota_remaining === "number") {
+          sessionStore.actions.setQuota(
+            result.quota_remaining,
+            typeof result.quota_limit === "number" ? result.quota_limit : session.quotaLimit
+          )
         }
-
         if (result.auto_logged && result.history_entry) {
           dataStore.actions.appendHistory(result.history_entry)
         }
@@ -211,14 +255,13 @@ export const forkCastPlugin = definePlugin({
         } else {
           haptics?.perform("confirm")
         }
-
         return true
       } catch (err) {
         if (disposed) return false
         haptics?.perform("reject")
         if (err instanceof ForkCastApiError && err.code === "quota_exhausted") {
           sessionStore.actions.setQuota(0, session.quotaLimit)
-          toast.error(t("toast.quotaExhausted"))
+          toast.error(err.message || t("toast.quotaExhausted"))
           sessionStore.actions.setSettingsOpen(true)
           return false
         }
@@ -232,37 +275,30 @@ export const forkCastPlugin = definePlugin({
       }
     }
 
-    const acceptDish = () => {
-      sessionStore.actions.setDecision(null)
-    }
-
-    const revokeDish = (dish: string) => {
-      dataStore.actions.popLastHistory()
-      sessionStore.actions.addExclusion(dish)
-      sessionStore.actions.setDecision(null)
-    }
-
     const copyShareText = async (decision: DecisionResponse): Promise<void> => {
       const dish =
         decision.primary ??
         (decision.verdict === "impasse" ? t("ticket.dishImpasse") : t("ticket.dishIndifference"))
-      const base = normalizeServerUrl(dataStore.source.getSnapshot().serverUrl)
-      const shareUrl = `${base}/?share=1&dish=${encodeURIComponent(dish)}`
+      const url = sanitizeShareUrl(
+        normalizeServerUrl(dataStore.source.getSnapshot().serverUrl),
+        dish,
+        decision.message
+      )
       try {
         if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(shareUrl)
+          await navigator.clipboard.writeText(url)
           haptics?.perform("confirm")
           toast.success(t("toast.copied"))
           return
         }
       } catch {
-        // Fallback below
+        // Fallback error below
       }
       haptics?.perform("reject")
       toast.error(t("toast.copyFailed"))
     }
 
-    const settingsActions: SettingsPanelActions = {
+    const settingsActions: SettingsActions = {
       addCandidate: (name) => dataStore.actions.addCandidate(name),
       removeCandidate: (name) => dataStore.actions.removeCandidate(name),
       resetCandidates: () => dataStore.actions.resetCandidates(),
@@ -277,14 +313,6 @@ export const forkCastPlugin = definePlugin({
       openIntro: () => {
         sessionStore.actions.setSettingsOpen(false)
         sessionStore.actions.openWelcome()
-      },
-    }
-
-    const globalSettingsActions: SettingsPanelActions = {
-      ...settingsActions,
-      openIntro: () => {
-        sessionStore.actions.openWelcome()
-        router.push(FORK_CAST_ROUTE)
       },
     }
 
@@ -308,8 +336,12 @@ export const forkCastPlugin = definePlugin({
           },
           iconUrl: assets?.url("assets/icon.png"),
           submitDecision,
-          acceptDish,
-          revokeDish,
+          acceptDish: () => sessionStore.actions.setDecision(null),
+          revokeDish: (dish) => {
+            dataStore.actions.popLastHistory()
+            sessionStore.actions.addExclusion(dish)
+            sessionStore.actions.setDecision(null)
+          },
           copyShareText,
           openBlindBox: () => sessionStore.actions.openBlindBox(),
           closeBlindBox: () => sessionStore.actions.closeBlindBox(),
@@ -336,7 +368,7 @@ export const forkCastPlugin = definePlugin({
           settingsActions,
         }),
       },
-      ForkCastPage
+      ForkCastPluginPage
     )
 
     ui.registerNavigation(forkCastNavSpec)
@@ -352,22 +384,32 @@ export const forkCastPlugin = definePlugin({
         order: 90,
         dictionary: forkCastDictionary,
         store: dataStore,
-        inject: (): ForkCastSettingsInject => ({
-          hooks: {
-            secrets: secretStore.source,
+        inject: () => ({
+          openApp: () => {
+            sessionStore.actions.setSettingsOpen(true)
+            router.push(FORK_CAST_ROUTE)
           },
-          settingsActions: globalSettingsActions,
         }),
       },
-      ForkCastSettingsPage
+      ({ openApp }: { readonly openApp: () => void }) => (
+        <div className="p-4 flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">{t("settings.description")}</p>
+          <button
+            type="button"
+            className="fc-btn-eat"
+            style={{ width: "100%", height: "44px" }}
+            onClick={openApp}
+          >
+            {t("settings.title")}
+          </button>
+        </div>
+      )
     )
 
     const unsubBackGuard = router.registerBackGuard(() => {
       const s = sessionStore.source.getSnapshot()
       if (s.welcomeOpen) {
-        if (dataStore.source.getSnapshot().candidates.length === 0) {
-          return false
-        }
+        if (dataStore.source.getSnapshot().candidates.length === 0) return false
         dataStore.actions.setWelcomeSeen(true)
         sessionStore.actions.closeWelcome()
         return false

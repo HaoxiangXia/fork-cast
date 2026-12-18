@@ -4,60 +4,14 @@ import {
   DEFAULT_PRESET_CANDIDATES,
   DEFAULT_SERVER_URL,
   MAX_HISTORY_ENTRIES,
-} from "./meta"
-import type { DecisionModelId, DecisionResponse, HistoryEntry } from "./types"
-
-export interface ForkCastDataState {
-  readonly deviceId: string
-  readonly serverUrl: string
-  readonly model: DecisionModelId
-  readonly historyWindowHours: number
-  readonly welcomeSeen: boolean
-  readonly candidates: readonly string[]
-  readonly history: readonly HistoryEntry[]
-}
-
-export interface ForkCastSecretState {
-  readonly apiKey: string
-  readonly gatewayBaseUrl: string
-}
-
-export interface ForkCastSessionState {
-  readonly exclusions: readonly string[]
-  readonly isSubmitting: boolean
-  readonly lastDecision: DecisionResponse | null
-  readonly lastCraving: string
-  readonly ticketSerial: string
-  readonly ticketTime: string
-  readonly quotaRemaining: number
-  readonly quotaLimit: number
-  readonly duelOpen: boolean
-  readonly duelContenders: readonly string[]
-  readonly duelWinner: string | null
-  readonly blindBoxOpen: boolean
-  readonly shareOpen: boolean
-  readonly settingsOpen: boolean
-  readonly welcomeOpen: boolean
-}
-
-export function generateDeviceId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `dev_${crypto.randomUUID()}`
-  }
-  const randomPart = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
-  return `dev_${randomPart}`
-}
-
-export function getRecentHistoryForApi(
-  history: readonly HistoryEntry[],
-  hours: number
-): HistoryEntry[] {
-  const cutoff = Date.now() - hours * 3600 * 1000
-  return history.filter((entry) => {
-    const ts = Date.parse(entry.timestamp)
-    return Number.isNaN(ts) || ts >= cutoff
-  })
-}
+  type BackupImportPayload,
+  type DecisionModelId,
+  type DecisionResponse,
+  type ForkCastDataState,
+  type ForkCastSecretState,
+  type ForkCastSessionState,
+  type HistoryEntry,
+} from "@fork-cast/shared"
 
 export const forkCastDataStore = defineStore({
   init: (): ForkCastDataState => ({
@@ -142,15 +96,7 @@ export const forkCastDataStore = defineStore({
     clearHistory(ctx) {
       ctx.set((prev) => ({ ...prev, history: [] }))
     },
-    importBackup(
-      ctx,
-      payload: {
-        readonly candidates?: readonly string[]
-        readonly history?: readonly HistoryEntry[]
-        readonly serverUrl?: string
-        readonly historyWindowHours?: number
-      }
-    ) {
+    importBackup(ctx, payload: BackupImportPayload) {
       ctx.set((prev) => ({
         ...prev,
         ...(Array.isArray(payload.candidates) && payload.candidates.length > 0
@@ -187,12 +133,6 @@ export const forkCastSecretStore = defineStore({
     version: 1,
   },
   actions: {
-    setApiKey(ctx, apiKey: string) {
-      ctx.set((prev) => ({ ...prev, apiKey: apiKey.trim() }))
-    },
-    setGatewayBaseUrl(ctx, gatewayBaseUrl: string) {
-      ctx.set((prev) => ({ ...prev, gatewayBaseUrl: gatewayBaseUrl.trim() }))
-    },
     setSecrets(ctx, apiKey: string, gatewayBaseUrl: string) {
       ctx.set({
         apiKey: apiKey.trim(),
@@ -257,9 +197,6 @@ export const forkCastSessionStore = defineStore({
         exclusions: prev.exclusions.filter((item) => item !== name),
       }))
     },
-    clearExclusions(ctx) {
-      ctx.set((prev) => ({ ...prev, exclusions: [] }))
-    },
     openDuel(ctx, contenders: readonly string[], winner: string | null) {
       ctx.set((prev) => ({
         ...prev,
@@ -296,5 +233,3 @@ export const forkCastSessionStore = defineStore({
 })
 
 export type ForkCastDataStoreInstance = ReturnType<typeof forkCastDataStore.create>
-export type ForkCastSecretStoreInstance = ReturnType<typeof forkCastSecretStore.create>
-export type ForkCastSessionStoreInstance = ReturnType<typeof forkCastSessionStore.create>

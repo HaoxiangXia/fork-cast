@@ -1,8 +1,17 @@
-import type { PluginHttpService } from "@orahako/sdk"
-import { DEFAULT_SERVER_URL } from "./meta"
-import type { DecisionRequest, DecisionResponse, QuotaStatusResponse } from "./types"
+import { normalizeServerUrl } from "./meta"
+import type {
+  DecisionRequest,
+  DecisionResponse,
+  HttpSendFn,
+  QuotaStatusResponse,
+} from "./types"
 
-export type ForkCastApiErrorCode = "quota_exhausted" | "invalid_input" | "network" | "server"
+export type ForkCastApiErrorCode =
+  | "quota_exhausted"
+  | "invalid_input"
+  | "auth_failed"
+  | "network"
+  | "server"
 
 export class ForkCastApiError extends Error {
   readonly code: ForkCastApiErrorCode
@@ -16,20 +25,24 @@ export class ForkCastApiError extends Error {
   }
 }
 
-export function normalizeServerUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, "")
-  if (!trimmed) return DEFAULT_SERVER_URL
-  return trimmed
-}
-
-export function isValidServerUrl(raw: string): boolean {
-  const trimmed = raw.trim()
-  if (!trimmed) return true
-  try {
-    const parsed = new URL(trimmed)
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-  } catch {
-    return false
+export function createFetchHttpSend(): HttpSendFn {
+  return async (req) => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), req.timeoutMs)
+    try {
+      const res = await fetch(req.url, {
+        method: req.method,
+        headers: { ...req.headers },
+        body: req.body,
+        signal: controller.signal,
+      })
+      return {
+        status: res.status,
+        text: () => res.text(),
+      }
+    } finally {
+      clearTimeout(timer)
+    }
   }
 }
 
@@ -47,31 +60,31 @@ async function parseErrorDetail(text: string): Promise<string | undefined> {
       return (parsed.detail as { message: string }).message
     }
   } catch {
-    // Non-JSON error body
+    // Non-JSON response body
   }
   return text.slice(0, 160)
 }
 
 export async function fetchQuotaStatus(
-  http: PluginHttpService,
+  send: HttpSendFn,
   serverUrl: string,
-  deviceId: string
+  deviceId: string,
+  clientName: "web" | "orahako-plugin"
 ): Promise<QuotaStatusResponse> {
-  const base = normalizeServerUrl(serverUrl)
+  const base = serverUrl === "" ? "" : normalizeServerUrl(serverUrl)
   const url = `${base}/api/quota?device_id=${encodeURIComponent(deviceId)}`
 
   let responseText = ""
   let status = 0
   try {
-    const res = await http.send({
+    const res = await send({
       method: "GET",
       url,
       headers: {
         "X-Device-Id": deviceId,
+        "X-Client": clientName,
       },
-      redirect: "follow",
       timeoutMs: 10000,
-      transport: "direct",
     })
     status = res.status
     responseText = await res.text()
@@ -91,27 +104,27 @@ export async function fetchQuotaStatus(
 }
 
 export async function requestDecision(
-  http: PluginHttpService,
+  send: HttpSendFn,
   serverUrl: string,
-  payload: DecisionRequest
+  payload: DecisionRequest,
+  clientName: "web" | "orahako-plugin"
 ): Promise<DecisionResponse> {
-  const base = normalizeServerUrl(serverUrl)
+  const base = serverUrl === "" ? "" : normalizeServerUrl(serverUrl)
   const url = `${base}/api/decide`
 
   let responseText = ""
   let status = 0
   try {
-    const res = await http.send({
+    const res = await send({
       method: "POST",
       url,
       headers: {
         "Content-Type": "application/json",
         "X-Device-Id": payload.device_id,
+        "X-Client": clientName,
       },
       body: JSON.stringify(payload),
-      redirect: "follow",
       timeoutMs: 25000,
-      transport: "direct",
     })
     status = res.status
     responseText = await res.text()
@@ -126,9 +139,13 @@ export async function requestDecision(
     const detail = await parseErrorDetail(responseText)
     throw new ForkCastApiError("quota_exhausted", detail ?? "Quota exhausted", 429)
   }
-  if (status === 400) {
+  if (status === 401 || status === 403) {
     const detail = await parseErrorDetail(responseText)
-    throw new ForkCastApiError("invalid_input", detail ?? "Invalid request", 400)
+    throw new ForkCastApiError("auth_failed", detail ?? `HTTP ${status}`, status)
+  }
+  if (status === 400 || status === 413) {
+    const detail = await parseErrorDetail(responseText)
+    throw new ForkCastApiError("invalid_input", detail ?? "Invalid request", status)
   }
   if (status < 200 || status >= 300) {
     const detail = await parseErrorDetail(responseText)

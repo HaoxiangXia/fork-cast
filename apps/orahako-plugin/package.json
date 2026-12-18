@@ -1,6 +1,6 @@
 {
   "name": "orahako-plugin-fork-cast",
-  "version": "1.0.6",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "Orahako API v1 plugin for Fork-Cast (吃了么)",
@@ -10,6 +10,7 @@
     "pack:strict": "orahako pack . --strict"
   },
   "dependencies": {
+    "@fork-cast/shared": "workspace:*",
     "@orahako/sdk": "^0.5.1",
     "@orahako/ui-primitives": "^0.5.1",
     "lucide-react": "^1.0.0",

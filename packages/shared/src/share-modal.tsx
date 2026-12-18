@@ -1,11 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { toast } from "sonner"
-import type { Translator } from "@orahako/sdk"
-import { useHaptics, useSaveImage } from "@orahako/ui-primitives"
-import type { ForkCastDictionary } from "./dictionary"
+import { useForkCastPlatform } from "./adapters"
 import { renderTicketPosterBlob } from "./poster"
 import { TicketPaper } from "./ticket-card"
-import type { DecisionResponse } from "./types"
+import type { DecisionResponse, TranslateFn } from "./types"
 
 interface ShareModalProps {
   readonly open: boolean
@@ -15,7 +12,7 @@ interface ShareModalProps {
   readonly timeStr: string
   readonly shareUrl: string
   readonly iconUrl?: string
-  readonly t: Translator<ForkCastDictionary>
+  readonly t: TranslateFn
   readonly onClose: () => void
   readonly onCopyLink: (decision: DecisionResponse) => Promise<void>
 }
@@ -69,8 +66,7 @@ export function ShareModal({
   onClose,
   onCopyLink,
 }: ShareModalProps): ReactNode {
-  const performHaptic = useHaptics()
-  const hostSaveImage = useSaveImage()
+  const { performHaptic, notify, saveImage } = useForkCastPlatform()
   const [saving, setSaving] = useState(false)
   const [poster, setPoster] = useState<RenderedPoster | null>(null)
 
@@ -127,7 +123,7 @@ export function ShareModal({
   const handleSaveImage = async () => {
     if (saving) return
     setSaving(true)
-    performHaptic("tap")
+    performHaptic?.("tap")
     try {
       const blob =
         activePoster?.blob ??
@@ -142,10 +138,10 @@ export function ShareModal({
         }))
       const fileName = `fork-cast-${safeDishSlug}.png`
 
-      if (hostSaveImage) {
-        await hostSaveImage(blob, fileName)
-        performHaptic("confirm")
-        toast.success(t("toast.imageSaved"))
+      if (saveImage) {
+        await saveImage(blob, fileName)
+        performHaptic?.("confirm")
+        notify("success", t("toast.imageSaved"))
         return
       }
 
@@ -161,8 +157,8 @@ export function ShareModal({
         if (canShareFile) {
           try {
             await navigator.share({ files: [file], title: fileName })
-            performHaptic("confirm")
-            toast.success(t("toast.imageSaved"))
+            performHaptic?.("confirm")
+            notify("success", t("toast.imageSaved"))
             return
           } catch (shareErr) {
             if (shareErr instanceof DOMException && shareErr.name === "AbortError") {
@@ -185,15 +181,15 @@ export function ShareModal({
       }, 60_000)
 
       if (isIosWebKit()) {
-        toast.info(t("toast.imageLongPressHint"))
+        notify("info", t("toast.imageLongPressHint"))
       } else {
-        performHaptic("confirm")
-        toast.success(t("toast.imageSaved"))
+        performHaptic?.("confirm")
+        notify("success", t("toast.imageSaved"))
       }
     } catch (err) {
-      performHaptic("reject")
+      performHaptic?.("reject")
       const reason = err instanceof Error ? err.message : "Unknown error"
-      toast.error(t("toast.imageSaveFailed", { reason }))
+      notify("error", t("toast.imageSaveFailed", { reason }))
     } finally {
       setSaving(false)
     }
@@ -240,7 +236,7 @@ export function ShareModal({
               className="fc-btn-eat"
               style={{ flex: 1 }}
               onClick={() => {
-                performHaptic("tap")
+                performHaptic?.("tap")
                 void onCopyLink(decision)
               }}
             >

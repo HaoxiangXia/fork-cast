@@ -1,9 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react"
-import { toast } from "sonner"
-import type { Translator } from "@orahako/sdk"
-import { useHaptics } from "@orahako/ui-primitives"
-import { isValidServerUrl } from "./api"
-import type { ForkCastDictionary } from "./dictionary"
+import { useForkCastPlatform } from "./adapters"
 import {
   CANDIDATE_POOL_CAP,
   DEFAULT_SERVER_URL,
@@ -11,12 +7,18 @@ import {
   GATEWAY_PRESET_URLS,
   GATEWAY_URL_DEFAULT_DISPLAY,
   HISTORY_WINDOW_OPTIONS,
+  isValidServerUrl,
   toStoredGatewayUrl,
   type GatewayPresetId,
 } from "./meta"
-import type { SettingsPanelActions } from "./settings-panel"
-import type { ForkCastDataState, ForkCastSecretState } from "./store"
-import type { DecisionModelId, HistoryEntry } from "./types"
+import type {
+  DecisionModelId,
+  ForkCastDataState,
+  ForkCastSecretState,
+  HistoryEntry,
+  SettingsActions,
+  TranslateFn,
+} from "./types"
 
 interface SettingsModalProps {
   readonly open: boolean
@@ -24,8 +26,9 @@ interface SettingsModalProps {
   readonly secrets: ForkCastSecretState
   readonly quotaRemaining: number
   readonly quotaLimit: number
-  readonly actions: SettingsPanelActions
-  readonly t: Translator<ForkCastDictionary>
+  readonly showServerUrlEditor?: boolean
+  readonly actions: SettingsActions
+  readonly t: TranslateFn
   readonly onClose: () => void
 }
 
@@ -35,11 +38,12 @@ export function SettingsModal({
   secrets,
   quotaRemaining,
   quotaLimit,
+  showServerUrlEditor = true,
   actions,
   t,
   onClose,
 }: SettingsModalProps): ReactNode {
-  const performHaptic = useHaptics()
+  const { performHaptic, notify } = useForkCastPlatform()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const gatewayInputRef = useRef<HTMLInputElement | null>(null)
   const customHourInputRef = useRef<HTMLInputElement | null>(null)
@@ -79,7 +83,7 @@ export function SettingsModal({
   if (!open) return null
 
   const isGemini = data.model.startsWith("gemini")
-  const isD1 = data.model.startsWith("d1")
+  const isD1 = data.model.startsWith("d1:")
   const hasByok = Boolean(apiKeyDraft.trim())
 
   const commitCustomHours = (): number | null => {
@@ -98,22 +102,24 @@ export function SettingsModal({
   }
 
   const commitInputs = (): boolean => {
-    if (!isValidServerUrl(serverDraft)) {
-      performHaptic("reject")
-      toast.error(t("toast.serverInvalid"))
+    if (showServerUrlEditor && !isValidServerUrl(serverDraft)) {
+      performHaptic?.("reject")
+      notify("error", t("toast.serverInvalid"))
       return false
     }
     commitCustomHours()
     const storedGateway = toStoredGatewayUrl(gatewayDraft, gatewayMode)
     actions.setSecrets(apiKeyDraft, storedGateway)
-    actions.setServerUrl(serverDraft)
+    if (showServerUrlEditor) {
+      actions.setServerUrl(serverDraft)
+    }
     return true
   }
 
   const handleSaveAndClose = () => {
     if (!commitInputs()) return
-    performHaptic("confirm")
-    toast.success(t("settings.done"))
+    performHaptic?.("confirm")
+    notify("success", t("settings.done"))
     void actions.refreshQuota()
     onClose()
   }
@@ -121,31 +127,31 @@ export function SettingsModal({
   const handleAddCandidate = () => {
     const result = actions.addCandidate(newCandidate)
     if (result === "added") {
-      performHaptic("tap")
-      toast.success(t("toast.candidateAdded", { name: newCandidate.trim() }))
+      performHaptic?.("tap")
+      notify("success", t("toast.candidateAdded", { name: newCandidate.trim() }))
       setNewCandidate("")
     } else if (result === "duplicate") {
-      toast.info(t("toast.candidateDuplicate"))
+      notify("info", t("toast.candidateDuplicate"))
     } else if (result === "full") {
-      performHaptic("reject")
-      toast.error(t("toast.candidateFull", { cap: CANDIDATE_POOL_CAP }))
+      performHaptic?.("reject")
+      notify("error", t("toast.candidateFull", { cap: CANDIDATE_POOL_CAP }))
     }
   }
 
   const handleSwitchModel = (model: DecisionModelId) => {
-    performHaptic("segmentTick")
+    performHaptic?.("segmentTick")
     actions.setModel(model)
   }
 
   const handleSetHistoryHours = (hours: number) => {
-    performHaptic("segmentTick")
+    performHaptic?.("segmentTick")
     setCustomHourActive(false)
     setCustomHourDraft(String(hours))
     actions.setHistoryWindowHours(hours)
   }
 
   const handleSelectGatewayPreset = (preset: GatewayPresetId) => {
-    performHaptic("segmentTick")
+    performHaptic?.("segmentTick")
     setGatewayMode(preset)
     if (preset === "custom") {
       if (gatewayDraft === GATEWAY_URL_DEFAULT_DISPLAY) {
@@ -163,20 +169,21 @@ export function SettingsModal({
     const backup = {
       api_key: apiKeyDraft,
       base_url: gatewayDraft,
-      server_url: serverDraft,
+      ...(showServerUrlEditor ? { server_url: serverDraft } : {}),
       candidates: data.candidates,
       history: data.history,
+      history_window_hours: data.historyWindowHours,
       exported_at: new Date().toISOString(),
     }
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" })
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = `chilema_backup_${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `fork-cast-backup-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     URL.revokeObjectURL(url)
-    performHaptic("confirm")
-    toast.success(t("toast.backupExported"))
+    performHaptic?.("confirm")
+    notify("success", t("toast.backupExported"))
   }
 
   const handleImportChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -199,7 +206,10 @@ export function SettingsModal({
             ? parsed.candidates.filter((item): item is string => typeof item === "string" && !!item.trim())
             : undefined,
           history: Array.isArray(parsed.history) ? (parsed.history as HistoryEntry[]) : undefined,
-          serverUrl: typeof parsed.server_url === "string" ? parsed.server_url : undefined,
+          serverUrl:
+            showServerUrlEditor && typeof parsed.server_url === "string"
+              ? parsed.server_url
+              : undefined,
           historyWindowHours:
             typeof parsed.history_window_hours === "number"
               ? parsed.history_window_hours
@@ -212,11 +222,11 @@ export function SettingsModal({
           setGatewayDraft(nextUrl)
           actions.setSecrets(nextKey, nextUrl)
         }
-        performHaptic("confirm")
-        toast.success(t("toast.backupImported"))
+        performHaptic?.("confirm")
+        notify("success", t("toast.backupImported"))
       } catch {
-        performHaptic("reject")
-        toast.error(t("toast.backupInvalid"))
+        performHaptic?.("reject")
+        notify("error", t("toast.backupInvalid"))
       }
     }
     reader.readAsText(file)
@@ -240,7 +250,6 @@ export function SettingsModal({
         </div>
 
         <div className="fc-modal-content">
-          {/* GROUP 1: MODEL & API KEY */}
           <div className="fc-settings-group">
             <div className="fc-settings-group-header">
               <span className="fc-settings-title">{t("settings.sectionEngine")}</span>
@@ -301,7 +310,7 @@ export function SettingsModal({
                 type="button"
                 className="fc-btn-ledger-secondary"
                 onClick={() => {
-                  performHaptic("tap")
+                  performHaptic?.("tap")
                   setShowKey((prev) => !prev)
                 }}
               >
@@ -369,30 +378,31 @@ export function SettingsModal({
                       </button>
                     ))}
                   </div>
-                  <div className="fc-add-row">
-                    <input
-                      type="text"
-                      className="fc-input-clean"
-                      value={serverDraft}
-                      onChange={(e) => setServerDraft(e.target.value)}
-                      placeholder={t("settings.serverUrlPlaceholder")}
-                    />
-                    {serverDraft !== DEFAULT_SERVER_URL && (
-                      <button
-                        type="button"
-                        className="fc-quick-tag"
-                        onClick={() => setServerDraft(DEFAULT_SERVER_URL)}
-                      >
-                        {t("settings.serverUrlReset")}
-                      </button>
-                    )}
-                  </div>
+                  {showServerUrlEditor && (
+                    <div className="fc-add-row">
+                      <input
+                        type="text"
+                        className="fc-input-clean"
+                        value={serverDraft}
+                        onChange={(e) => setServerDraft(e.target.value)}
+                        placeholder={t("settings.serverUrlPlaceholder")}
+                      />
+                      {serverDraft !== DEFAULT_SERVER_URL && (
+                        <button
+                          type="button"
+                          className="fc-quick-tag"
+                          onClick={() => setServerDraft(DEFAULT_SERVER_URL)}
+                        >
+                          {t("settings.serverUrlReset")}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           </div>
 
-          {/* GROUP 2: HISTORY WINDOW */}
           <div className="fc-settings-group">
             <div className="fc-settings-group-header">
               <span className="fc-settings-title">{t("settings.historyWindowTitle")}</span>
@@ -411,14 +421,14 @@ export function SettingsModal({
                   className={`fc-history-chip${!customHourActive && data.historyWindowHours === hours ? " active" : ""}`}
                   onClick={() => handleSetHistoryHours(hours)}
                 >
-                  {t(`settings.window${hours}` as const)}
+                  {t(`settings.window${hours}`)}
                 </button>
               ))}
               <button
                 type="button"
                 className={`fc-history-chip${customHourActive ? " active" : ""}`}
                 onClick={() => {
-                  performHaptic("segmentTick")
+                  performHaptic?.("segmentTick")
                   setCustomHourActive(true)
                   setCustomHourDraft(String(data.historyWindowHours))
                   setTimeout(() => customHourInputRef.current?.focus(), 0)
@@ -454,7 +464,6 @@ export function SettingsModal({
             )}
           </div>
 
-          {/* GROUP 3: CANDIDATE POOL */}
           <div className="fc-settings-group">
             <div className="fc-settings-group-header">
               <span className="fc-settings-title">{t("settings.sectionPool")}</span>
@@ -496,9 +505,9 @@ export function SettingsModal({
                     type="button"
                     aria-label={dish}
                     onClick={() => {
-                      performHaptic("tap")
+                      performHaptic?.("tap")
                       actions.removeCandidate(dish)
-                      toast.success(t("toast.candidateRemoved", { name: dish }))
+                      notify("success", t("toast.candidateRemoved", { name: dish }))
                     }}
                   >
                     ✕
@@ -517,9 +526,9 @@ export function SettingsModal({
                   cursor: "pointer",
                 }}
                 onClick={() => {
-                  performHaptic("confirm")
+                  performHaptic?.("confirm")
                   actions.resetCandidates()
-                  toast.success(t("toast.candidateReset"))
+                  notify("success", t("toast.candidateReset"))
                 }}
               >
                 {t("settings.poolReset")}
@@ -527,7 +536,6 @@ export function SettingsModal({
             </div>
           </div>
 
-          {/* GROUP 4: RECENT HISTORY */}
           <div className="fc-settings-group">
             <div className="fc-settings-group-header">
               <span className="fc-settings-title">{t("settings.sectionHistory")}</span>
@@ -543,9 +551,9 @@ export function SettingsModal({
                     fontWeight: 700,
                   }}
                   onClick={() => {
-                    performHaptic("tap")
+                    performHaptic?.("tap")
                     actions.clearHistory()
-                    toast.success(t("toast.historyCleared"))
+                    notify("success", t("toast.historyCleared"))
                   }}
                 >
                   {t("settings.historyClear")}
@@ -588,7 +596,6 @@ export function SettingsModal({
             </div>
           </div>
 
-          {/* GROUP 5: BACKUP & SAVE */}
           <div style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "6px" }}>
             <div className="fc-backup-row">
               <button

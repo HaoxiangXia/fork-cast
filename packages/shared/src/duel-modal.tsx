@@ -1,34 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import type { Translator } from "@orahako/sdk"
-import { useHaptics } from "@orahako/ui-primitives"
-import type { ForkCastDictionary } from "./dictionary"
+import { useForkCastPlatform } from "./adapters"
+import { normalizeDuelPair } from "./meta"
+import type { TranslateFn } from "./types"
 
 interface DuelModalProps {
   readonly open: boolean
   readonly contenders: readonly string[]
   readonly winner: string | null
-  readonly t: Translator<ForkCastDictionary>
+  readonly t: TranslateFn
   readonly onClose: () => void
   readonly onAccept: () => void
 }
 
 const WHEEL_COLORS = ["#B8271B", "#B5893A"]
-
-function resolveDuelPair(
-  contenders: readonly string[],
-  winner: string | null
-): readonly [string, string] {
-  const clean = contenders.filter(Boolean)
-  let pair = clean.slice(0, 2)
-  if (pair.length === 2 && winner && !pair.includes(winner)) {
-    pair = [pair[0]!, winner]
-  } else if (pair.length < 2) {
-    const first = winner || pair[0] || "A"
-    const second = pair.find((c) => c !== first) || "B"
-    pair = [first, second]
-  }
-  return [pair[0]!, pair[1]!]
-}
 
 function drawDuelWheel(
   canvas: HTMLCanvasElement | null,
@@ -90,14 +74,14 @@ export function DuelModal({
   onClose,
   onAccept,
 }: DuelModalProps): ReactNode {
-  const performHaptic = useHaptics()
+  const { performHaptic } = useForkCastPlatform()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const rafRef = useRef<number | null>(null)
   const [spinning, setSpinning] = useState(false)
   const [settled, setSettled] = useState(false)
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
 
-  const displayPair = resolveDuelPair(contenders, winner)
+  const displayPair = normalizeDuelPair(contenders, winner)
   const resolvedWinner =
     winner && displayPair.includes(winner) ? winner : displayPair[0]
 
@@ -119,12 +103,13 @@ export function DuelModal({
       drawDuelWheel(canvasRef.current, displayPair, 0)
     })
     return () => cancelAnimationFrame(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, displayPair[0], displayPair[1]])
 
   const handleSpin = useCallback(() => {
     if (spinning || settled) return
     setSpinning(true)
-    performHaptic("dragStart")
+    performHaptic?.("dragStart")
 
     const targetIndex = Math.max(0, displayPair.indexOf(resolvedWinner))
     const n = 2
@@ -146,7 +131,7 @@ export function DuelModal({
       if (tick !== lastTick && progress < 0.94) {
         lastTick = tick
         setActiveIndex(tick % 2)
-        if (tick % 2 === 0) performHaptic("segmentFrequentTick")
+        if (tick % 2 === 0) performHaptic?.("segmentFrequentTick")
       }
 
       if (progress < 1) {
@@ -156,7 +141,7 @@ export function DuelModal({
         setSpinning(false)
         setSettled(true)
         setActiveIndex(targetIndex)
-        performHaptic("confirm")
+        performHaptic?.("confirm")
       }
     }
 
@@ -252,7 +237,7 @@ export function DuelModal({
                 className="fc-btn-eat"
                 style={{ width: "100%", height: "52px", fontSize: "15px", fontWeight: 800 }}
                 onClick={() => {
-                  performHaptic("confirm")
+                  performHaptic?.("confirm")
                   onAccept()
                 }}
               >

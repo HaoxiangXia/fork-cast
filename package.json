@@ -1,0 +1,12 @@
+{
+  "name": "fork-cast-workspace",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "pnpm --filter @fork-cast/web build",
+    "typecheck": "pnpm -r typecheck",
+    "pack:plugin": "pnpm --filter orahako-plugin-fork-cast pack",
+    "pack:plugin:strict": "pnpm --filter orahako-plugin-fork-cast pack:strict"
+  }
+}

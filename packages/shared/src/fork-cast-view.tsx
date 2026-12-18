@@ -1,56 +1,20 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react"
-import { toast } from "sonner"
-import type { DerivedComponentProps, ObservableSource } from "@orahako/sdk"
-import { useHaptics } from "@orahako/ui-primitives"
-import { normalizeServerUrl } from "./api"
+import { useForkCastPlatform } from "./adapters"
 import { BlindBoxModal } from "./blindbox-modal"
-import type { ForkCastDictionary } from "./dictionary"
 import { DuelModal } from "./duel-modal"
-import type { SettingsPanelActions } from "./settings-panel"
+import { sanitizeShareUrl } from "./meta"
 import { SettingsModal } from "./settings-modal"
 import { ShareModal } from "./share-modal"
-import { WelcomeModal } from "./welcome-modal"
+import { TicketCard } from "./ticket-card"
 import type {
-  ForkCastDataStoreInstance,
+  DecisionResponse,
+  ForkCastDataState,
   ForkCastSecretState,
   ForkCastSessionState,
-} from "./store"
-import { TicketCard } from "./ticket-card"
-import type { DecisionResponse } from "./types"
-
-export interface ForkCastPageInject {
-  readonly hooks: {
-    readonly secrets: ObservableSource<ForkCastSecretState>
-    readonly session: ObservableSource<ForkCastSessionState>
-    readonly hydrated: ObservableSource<boolean>
-  }
-  readonly iconUrl?: string
-  readonly submitDecision: (craving: string) => Promise<boolean>
-  readonly acceptDish: (dish: string) => void
-  readonly revokeDish: (dish: string) => void
-  readonly copyShareText: (decision: DecisionResponse) => Promise<void>
-  readonly openBlindBox: () => void
-  readonly closeBlindBox: () => void
-  readonly openDuel: () => void
-  readonly closeDuel: () => void
-  readonly openShare: () => void
-  readonly closeShare: () => void
-  readonly openSettings: () => void
-  readonly closeSettings: () => void
-  readonly openWelcome: () => void
-  readonly closeWelcome: () => void
-  readonly setCandidates: (list: readonly string[]) => void
-  readonly restoreExclusion: (dish: string) => void
-  readonly settingsActions: SettingsPanelActions
-}
-
-export type ForkCastPageProps = DerivedComponentProps<
-  Record<string, never>,
-  ForkCastDictionary,
-  undefined,
-  ForkCastDataStoreInstance,
-  ForkCastPageInject
->
+  SettingsActions,
+  TranslateFn,
+} from "./types"
+import { WelcomeModal } from "./welcome-modal"
 
 interface ClockParts {
   readonly month: string
@@ -71,12 +35,13 @@ function readClockParts(): ClockParts {
   }
 }
 
-interface FlapCardProps {
+function FlapCard({
+  value,
+  variant = "default",
+}: {
   readonly value: string
   readonly variant?: "default" | "sec" | "amber" | "emerald"
-}
-
-function FlapCard({ value, variant = "default" }: FlapCardProps): ReactNode {
+}): ReactNode {
   const mountedRef = useRef(false)
   const prevRef = useRef(value)
   const seqRef = useRef(0)
@@ -158,13 +123,45 @@ function FlapCard({ value, variant = "default" }: FlapCardProps): ReactNode {
   )
 }
 
-export function ForkCastPage({
+export interface ForkCastViewProps {
+  readonly data: ForkCastDataState
+  readonly secrets: ForkCastSecretState
+  readonly session: ForkCastSessionState
+  readonly hydrated: boolean
+  readonly t: TranslateFn
+  readonly iconUrl?: string
+  readonly shareOrigin: string
+  readonly showServerUrlEditor?: boolean
+  readonly topBanner?: ReactNode
+  readonly submitDecision: (craving: string) => Promise<boolean>
+  readonly acceptDish: (dish: string) => void
+  readonly revokeDish: (dish: string) => void
+  readonly copyShareText: (decision: DecisionResponse) => Promise<void>
+  readonly openBlindBox: () => void
+  readonly closeBlindBox: () => void
+  readonly openDuel: () => void
+  readonly closeDuel: () => void
+  readonly openShare: () => void
+  readonly closeShare: () => void
+  readonly openSettings: () => void
+  readonly closeSettings: () => void
+  readonly openWelcome: () => void
+  readonly closeWelcome: () => void
+  readonly setCandidates: (list: readonly string[]) => void
+  readonly restoreExclusion: (dish: string) => void
+  readonly settingsActions: SettingsActions
+}
+
+export function ForkCastView({
+  data,
+  secrets,
+  session,
+  hydrated,
   t,
-  useStore,
-  useSecrets,
-  useSession,
-  useHydrated,
   iconUrl,
+  shareOrigin,
+  showServerUrlEditor = true,
+  topBanner,
   submitDecision,
   acceptDish,
   revokeDish,
@@ -182,8 +179,8 @@ export function ForkCastPage({
   setCandidates,
   restoreExclusion,
   settingsActions,
-}: ForkCastPageProps): ReactNode {
-  const performHaptic = useHaptics()
+}: ForkCastViewProps): ReactNode {
+  const { performHaptic, notify } = useForkCastPlatform()
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const welcomeAutoCheckedRef = useRef(false)
   const rawUid = useId().replace(/:/g, "_")
@@ -200,11 +197,6 @@ export function ForkCastPage({
     }, 1000)
     return () => clearInterval(timer)
   }, [])
-
-  const data = useStore()
-  const hydrated = useHydrated()
-  const secrets = useSecrets()
-  const session = useSession()
 
   useEffect(() => {
     if (!hydrated || welcomeAutoCheckedRef.current) return
@@ -227,37 +219,37 @@ export function ForkCastPage({
   const handleSubmit = useCallback(async () => {
     const trimmed = craving.trim()
     if (!trimmed) {
-      performHaptic("reject")
-      toast.info(t("toast.inputEmpty"))
+      performHaptic?.("reject")
+      notify("info", t("toast.inputEmpty"))
       textareaRef.current?.focus()
       return
     }
-    performHaptic("dragStart")
+    performHaptic?.("dragStart")
     await submitDecision(trimmed)
-  }, [craving, performHaptic, submitDecision, t])
+  }, [craving, notify, performHaptic, submitDecision, t])
 
   const handleAcceptMeal = useCallback(
     (dish: string) => {
-      performHaptic("confirm")
+      performHaptic?.("confirm")
       acceptDish(dish)
       setCraving("")
-      toast.success(t("toast.accepted", { name: dish }))
+      notify("success", t("toast.accepted", { name: dish }))
     },
-    [acceptDish, performHaptic, t]
+    [acceptDish, notify, performHaptic, t]
   )
 
   const handleRevokeMeal = useCallback(
     (dish: string) => {
-      performHaptic("tap")
+      performHaptic?.("tap")
       revokeDish(dish)
-      toast.info(t("toast.revoked", { name: dish }))
+      notify("info", t("toast.revoked", { name: dish }))
       textareaRef.current?.focus()
     },
-    [performHaptic, revokeDish, t]
+    [notify, performHaptic, revokeDish, t]
   )
 
   const handleRefocus = useCallback(() => {
-    performHaptic("tap")
+    performHaptic?.("tap")
     acceptDish("")
     textareaRef.current?.focus()
   }, [acceptDish, performHaptic])
@@ -281,7 +273,7 @@ export function ForkCastPage({
         ? t("ticket.dishImpasse")
         : t("ticket.dishIndifference"))
     : ""
-  const shareUrl = `${normalizeServerUrl(data.serverUrl)}/?share=1&dish=${encodeURIComponent(activeDish)}`
+  const shareUrl = sanitizeShareUrl(shareOrigin, activeDish, session.lastDecision?.message)
   const trimmedCraving = craving.trim()
 
   return (
@@ -300,7 +292,6 @@ export function ForkCastPage({
           <span className="fc-bracket-rivet" />
         </span>
 
-        {/* UNIFIED INSTRUMENT BROW */}
         <header className="fc-instrument-brow">
           <div className="fc-brow-top-row">
             <div className="fc-brass-plaque">
@@ -312,7 +303,7 @@ export function ForkCastPage({
                 type="button"
                 className="fc-bakelite-btn gold-text"
                 onClick={() => {
-                  performHaptic("tap")
+                  performHaptic?.("tap")
                   openBlindBox()
                 }}
               >
@@ -322,7 +313,7 @@ export function ForkCastPage({
                 type="button"
                 className="fc-bakelite-btn"
                 onClick={() => {
-                  performHaptic("tap")
+                  performHaptic?.("tap")
                   openSettings()
                 }}
               >
@@ -364,7 +355,8 @@ export function ForkCastPage({
           </div>
         </header>
 
-        {/* BRASS CLIP + RULED DINER ORDER PAD */}
+        {topBanner}
+
         <section className="fc-order-pad-wrap">
           <div className="fc-brass-clip" aria-hidden="true">
             <span className="fc-clip-recess" />
@@ -395,9 +387,9 @@ export function ForkCastPage({
                       className="fc-crossed-item"
                       aria-label={t("input.restoreExclusion", { name: item })}
                       onClick={() => {
-                        performHaptic("tap")
+                        performHaptic?.("tap")
                         restoreExclusion(item)
-                        toast.info(t("toast.exclusionRestored", { name: item }))
+                        notify("info", t("toast.exclusionRestored", { name: item }))
                       }}
                     >
                       <span>{item}</span>
@@ -444,7 +436,6 @@ export function ForkCastPage({
               placeholder={t("input.placeholder")}
             />
 
-            {/* T3: Printed Dim-Sum Style Checklist */}
             <div className="fc-printed-checklist">
               <span className="fc-checklist-label">{t("input.quickLabel")}</span>
               <div className="fc-checklist-items">
@@ -456,7 +447,7 @@ export function ForkCastPage({
                       type="button"
                       className={`fc-check-item${checked ? " checked" : ""}`}
                       onClick={() => {
-                        performHaptic("tap")
+                        performHaptic?.("tap")
                         if (checked) {
                           setCraving("")
                         } else {
@@ -489,7 +480,6 @@ export function ForkCastPage({
           </div>
         </section>
 
-        {/* HERO PLUNGER */}
         <div className="fc-register-key-collar">
           <div className="fc-register-key-well">
             <button
@@ -503,7 +493,6 @@ export function ForkCastPage({
           </div>
         </div>
 
-        {/* RECESSED CAST-IRON CHUTE + 7PX BRASS SERRATED TEAR BAR */}
         <section className="fc-chute-section">
           <div className="fc-chute-recess">
             <div className="fc-chute-caption">{t("input.dispenserSlot")}</div>
@@ -545,16 +534,16 @@ export function ForkCastPage({
                 onAccept={handleAcceptMeal}
                 onRevoke={handleRevokeMeal}
                 onOpenShare={() => {
-                  performHaptic("tap")
+                  performHaptic?.("tap")
                   openShare()
                 }}
                 onRefocus={handleRefocus}
                 onOpenBlindBox={() => {
-                  performHaptic("tap")
+                  performHaptic?.("tap")
                   openBlindBox()
                 }}
                 onOpenDuel={() => {
-                  performHaptic("tap")
+                  performHaptic?.("tap")
                   openDuel()
                 }}
               />
@@ -569,7 +558,7 @@ export function ForkCastPage({
             type="button"
             className="fc-footer-github-link fc-footer-intro-btn"
             onClick={() => {
-              performHaptic("tap")
+              performHaptic?.("tap")
               openWelcome()
             }}
           >
@@ -664,6 +653,7 @@ export function ForkCastPage({
         secrets={secrets}
         quotaRemaining={session.quotaRemaining}
         quotaLimit={session.quotaLimit}
+        showServerUrlEditor={showServerUrlEditor}
         actions={settingsActions}
         t={t}
         onClose={closeSettings}

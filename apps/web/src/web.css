@@ -1,0 +1,46 @@
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: #130c07;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+.fc-shared-banner {
+  width: 100%;
+  max-width: 480px;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #a98643;
+  background: linear-gradient(180deg, #fbf5e6 0%, #f1e6ca 100%);
+  color: #231911;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fc-shared-banner-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #8c261b;
+}
+
+.fc-shared-banner-desc {
+  font-size: 12px;
+  color: #5b4833;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.fc-shared-banner-actions {
+  display: flex;
+  gap: 8px;
+}

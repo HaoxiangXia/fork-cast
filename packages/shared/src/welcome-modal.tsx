@@ -1,17 +1,15 @@
 import { useRef, useState, type ReactNode } from "react"
-import { Sparkles, UtensilsCrossed } from "lucide-react"
-import { toast } from "sonner"
-import type { Translator } from "@orahako/sdk"
-import { useHaptics } from "@orahako/ui-primitives"
-import type { ForkCastDictionary } from "./dictionary"
+import { useForkCastPlatform } from "./adapters"
+import { SparklesIcon, UtensilsIcon } from "./icons"
 import { CANDIDATE_POOL_CAP, DEFAULT_PRESET_CANDIDATES } from "./meta"
+import type { AddCandidateResult, TranslateFn } from "./types"
 
 interface WelcomeModalProps {
   readonly open: boolean
   readonly candidates: readonly string[]
-  readonly t: Translator<ForkCastDictionary>
+  readonly t: TranslateFn
   readonly onSetCandidates: (list: readonly string[]) => void
-  readonly onAddCandidate: (name: string) => "added" | "duplicate" | "full" | "empty"
+  readonly onAddCandidate: (name: string) => AddCandidateResult
   readonly onRemoveCandidate: (name: string) => void
   readonly onConfirmStart: () => void
   readonly onOpenSettings: () => void
@@ -29,7 +27,7 @@ export function WelcomeModal({
   onOpenSettings,
   onClose,
 }: WelcomeModalProps): ReactNode {
-  const performHaptic = useHaptics()
+  const { performHaptic, notify } = useForkCastPlatform()
   const [customDraft, setCustomDraft] = useState("")
   const inputRef = useRef<HTMLInputElement | null>(null)
 
@@ -40,20 +38,20 @@ export function WelcomeModal({
   )
 
   const handleTogglePreset = (dish: string) => {
-    performHaptic("tap")
+    performHaptic?.("tap")
     if (candidates.includes(dish)) {
       onSetCandidates(candidates.filter((item) => item !== dish))
       return
     }
     if (candidates.length >= CANDIDATE_POOL_CAP) {
-      toast.error(t("toast.candidateFull", { cap: CANDIDATE_POOL_CAP }))
+      notify("error", t("toast.candidateFull", { cap: CANDIDATE_POOL_CAP }))
       return
     }
     onSetCandidates([...candidates, dish])
   }
 
   const handleSelectAllPresets = () => {
-    performHaptic("tap")
+    performHaptic?.("tap")
     const next = [...customItems, ...DEFAULT_PRESET_CANDIDATES].slice(
       0,
       CANDIDATE_POOL_CAP
@@ -62,7 +60,7 @@ export function WelcomeModal({
   }
 
   const handleClearAll = () => {
-    performHaptic("tap")
+    performHaptic?.("tap")
     onSetCandidates([])
   }
 
@@ -74,30 +72,30 @@ export function WelcomeModal({
     }
     const status = onAddCandidate(trimmed)
     if (status === "added") {
-      performHaptic("confirm")
-      toast.success(t("toast.candidateAdded", { name: trimmed }))
+      performHaptic?.("confirm")
+      notify("success", t("toast.candidateAdded", { name: trimmed }))
       setCustomDraft("")
     } else if (status === "duplicate") {
-      performHaptic("reject")
-      toast.info(t("toast.candidateDuplicate"))
+      performHaptic?.("reject")
+      notify("info", t("toast.candidateDuplicate"))
     } else if (status === "full") {
-      performHaptic("reject")
-      toast.error(t("toast.candidateFull", { cap: CANDIDATE_POOL_CAP }))
+      performHaptic?.("reject")
+      notify("error", t("toast.candidateFull", { cap: CANDIDATE_POOL_CAP }))
     }
   }
 
   const handleStart = () => {
     if (candidates.length === 0) {
-      performHaptic("reject")
-      toast.error(t("welcome.poolEmptyWarn"))
+      performHaptic?.("reject")
+      notify("error", t("welcome.poolEmptyWarn"))
       return
     }
-    performHaptic("confirm")
+    performHaptic?.("confirm")
     onConfirmStart()
   }
 
   const handleOpenAdvanced = () => {
-    performHaptic("tap")
+    performHaptic?.("tap")
     onOpenSettings()
   }
 
@@ -107,7 +105,7 @@ export function WelcomeModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           if (candidates.length === 0) {
-            toast.error(t("welcome.poolEmptyWarn"))
+            notify("error", t("welcome.poolEmptyWarn"))
             return
           }
           onClose()
@@ -125,7 +123,7 @@ export function WelcomeModal({
             className="fc-modal-close"
             onClick={() => {
               if (candidates.length === 0) {
-                toast.error(t("welcome.poolEmptyWarn"))
+                notify("error", t("welcome.poolEmptyWarn"))
                 return
               }
               onClose()
@@ -162,7 +160,7 @@ export function WelcomeModal({
 
             <div className="fc-welcome-pool-toolbar">
               <span className="fc-welcome-count-pill">
-                <UtensilsCrossed className="size-3" />
+                <UtensilsIcon />
                 <span>{t("welcome.selectedCount", { count: candidates.length })}</span>
               </span>
               <div className="fc-welcome-toolbar-btns">
@@ -251,7 +249,7 @@ export function WelcomeModal({
                       <button
                         type="button"
                         onClick={() => {
-                          performHaptic("tap")
+                          performHaptic?.("tap")
                           onRemoveCandidate(item)
                         }}
                       >
@@ -288,7 +286,7 @@ export function WelcomeModal({
             style={{ gap: "5px" }}
             onClick={handleOpenAdvanced}
           >
-            <Sparkles className="size-3.5" />
+            <SparklesIcon />
             <span>{t("welcome.openSettingsBtn")}</span>
           </button>
           <button
