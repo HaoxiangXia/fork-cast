@@ -308,6 +308,7 @@ export function SettingsModal({
                 {showKey ? t("settings.hideKey") : t("settings.showKey")}
               </button>
             </div>
+            <p className="fc-key-privacy-hint">{t("settings.apiKeyHint")}</p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
               <div

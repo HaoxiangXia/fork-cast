@@ -461,6 +461,7 @@ export function SettingsPanel({
                 </Button>
               )}
             </div>
+            <span className="text-xs text-muted-foreground">{t("settings.apiKeyHint")}</span>
           </div>
 
           <div className="flex flex-col gap-2 px-4 py-3">

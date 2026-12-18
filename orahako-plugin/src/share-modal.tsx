@@ -206,7 +206,7 @@ export function ShareModal({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="fc-modal-box fc-modal-machine" style={{ maxWidth: "440px" }}>
+      <div className="fc-modal-box fc-modal-machine fc-modal-share" style={{ maxWidth: "440px" }}>
         <div className="fc-modal-head">
           <span className="fc-modal-title-text">{t("share.title")}</span>
           <button type="button" className="fc-modal-close" onClick={onClose}>

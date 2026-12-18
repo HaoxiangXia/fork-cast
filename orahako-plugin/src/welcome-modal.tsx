@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react"
-import { BookOpen, Sparkles, UtensilsCrossed } from "lucide-react"
+import { Sparkles, UtensilsCrossed } from "lucide-react"
 import { toast } from "sonner"
 import type { Translator } from "@orahako/sdk"
 import { useHaptics } from "@orahako/ui-primitives"
@@ -117,10 +117,6 @@ export function WelcomeModal({
       <div className="fc-modal-box fc-modal-ledger fc-welcome-ledger">
         <div className="fc-modal-head">
           <div>
-            <span className="fc-welcome-badge">
-              <BookOpen className="size-3" />
-              <span>{t("welcome.badge")}</span>
-            </span>
             <div className="fc-modal-title-text">{t("welcome.title")}</div>
             <p className="fc-welcome-tagline">{t("welcome.tagline")}</p>
           </div>
@@ -271,6 +267,18 @@ export function WelcomeModal({
               <p className="fc-welcome-empty-warn">{t("welcome.poolEmptyWarn")}</p>
             )}
           </div>
+
+          <details className="fc-welcome-privacy-card">
+            <summary className="fc-welcome-privacy-summary">
+              <span className="fc-welcome-step-no">04</span>
+              <span className="fc-welcome-privacy-title">{t("welcome.privacySummary")}</span>
+            </summary>
+            <ul className="fc-welcome-privacy-list">
+              <li>{t("welcome.privacyItem1")}</li>
+              <li>{t("welcome.privacyItem2")}</li>
+              <li>{t("welcome.privacyItem3")}</li>
+            </ul>
+          </details>
         </div>
 
         <div className="fc-welcome-footer">
