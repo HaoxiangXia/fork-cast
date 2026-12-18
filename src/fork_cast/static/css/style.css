@@ -1671,6 +1671,12 @@ body::before {
   display: flex;
   gap: 8px;
 }
+.key-privacy-hint {
+  font-size: 11px;
+  color: #6B5842;
+  line-height: 1.4;
+  margin: 0;
+}
 .btn-save-main {
   width: 100%;
   min-height: 50px;
@@ -2137,6 +2143,49 @@ body::before {
   font-size: 12px;
   font-weight: 700;
   color: #B8271B;
+}
+.welcome-privacy-card {
+  background: #FAF3E2;
+  border: 1px solid #CBB896;
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #2B1F14;
+}
+.welcome-privacy-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: #3D2B1B;
+}
+.welcome-privacy-summary::-webkit-details-marker {
+  display: none;
+}
+.welcome-privacy-title {
+  flex: 1;
+  line-height: 1.35;
+}
+.welcome-privacy-summary::after {
+  content: "▸";
+  font-size: 11px;
+  color: #7D623C;
+  flex-shrink: 0;
+}
+.welcome-privacy-card[open] .welcome-privacy-summary::after {
+  content: "▾";
+}
+.welcome-privacy-list {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: #5E4A36;
 }
 
 /* Custom Hour Row & 5-Preset Gateway Grid */

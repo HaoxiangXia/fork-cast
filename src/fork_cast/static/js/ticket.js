@@ -305,12 +305,7 @@ export async function saveShareImage() {
   ctx.fillRect(4, 55, w - 8, 1.5);
 
   if (logoImg.complete && logoImg.naturalWidth > 0) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(36, 30, 14, 0, Math.PI * 2);
-    ctx.clip();
     ctx.drawImage(logoImg, 22, 16, 28, 28);
-    ctx.restore();
   }
 
   // Title "吃了么"
