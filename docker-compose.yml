@@ -3,8 +3,20 @@ services:
     build: .
     container_name: fork-cast
     restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    tmpfs:
+      - /tmp
     ports:
-      - "8000:8000"
+      # Public API + Web UI (sit behind Caddy / Cloudflare)
+      - "127.0.0.1:8000:8000"
+      # Dedicated admin stats port (no password needed when bound only to Tailscale IP,
+      # e.g. replace 127.0.0.1 with 100.64.0.35 on the Azure Tailscale host)
+      - "127.0.0.1:8001:8001"
     volumes:
       - ./data:/app/data
     env_file:

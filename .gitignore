@@ -1,32 +1,33 @@
-# Python-generated files
-__pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
+# Node / pnpm
+node_modules/
+**/node_modules/
+apps/orahako-plugin/dist/
+apps/orahako-plugin/*.zip
+server/web/dist/*
+!server/web/dist/.gitkeep
 
-# Virtual environments
-.venv/
+# Go binaries
+server/bin/
+*.exe
 
-# Environment and secrets
+# Environment & secrets
 .env
 .env.*
 !.env.example
 
-# Runtime and local data
-data/history.json
-data/quota.json
+# Runtime data (SQLite + legacy JSON)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.json
 *.tmp
 
-# Cache & test
+# Python legacy artifacts
+.venv/
+__pycache__/
 .pytest_cache/
-.coverage
-htmlcov/
 
-# OS
+# OS & misc
 .DS_Store
-
-# Demo prototypes
 docs/demo-flat.html
 demo*
