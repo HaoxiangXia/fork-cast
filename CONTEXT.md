@@ -21,7 +21,7 @@ The final system resolution for a craving, categorized by probability distributi
 _Avoid_: Result, answer, output, recommendation
 
 **System 1 Decision Model**:
-A structured, non-generative probability engine (such as TypeSafe Jev or Liquid AI D1) that evaluates atomic primitives concurrently against state without conversational text generation.
+A structured, non-generative probability engine (such as Google Gemini Decision 1, TypeSafe Jev, or Liquid AI D1) that evaluates atomic primitives concurrently against state without conversational text generation.
 _Avoid_: LLM, chat model, generative AI, classifier, text generator
 
 **Decisive Pick**:
@@ -49,7 +49,7 @@ The configurable time horizon (in hours) defining which recorded history entries
 _Avoid_: Lookback window, history window, time limit, TTL
 
 **Free Quota**:
-The unified daily allowance (10 evaluations per client calendar day across all models combined) of shared server-funded compute granted before personal credentials are required. Device identity is strictly node-local to the browser instance and never roams across backup migrations.
+The unified daily allowance (10 evaluations per device and a hard per-IP daily ceiling per Beijing calendar day across all models combined) of shared server-funded compute granted before personal credentials are required. Slots are atomically reserved in SQLite before upstream inference and refunded on non-model shortcuts or upstream errors. Device identity is strictly node-local to the client instance and never roams across backup migrations.
 _Avoid_: Per-model quota, free tier, free trial, rate limit, tokens
 
 **BYOK (Bring Your Own Key)**:
