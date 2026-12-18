@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>吃了么 · 运维看板</title>
+  <style>
+    :root {
+      --bg: #0f1b16;
+      --card: #162821;
+      --border: #2a463a;
+      --brass: #d8b979;
+      --text: #f3ead6;
+      --muted: #9eb3a8;
+      --ok: #5bc28c;
+      --warn: #e6b85c;
+      --err: #e06c65;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    h1 { font-size: 20px; color: var(--brass); letter-spacing: 0.5px; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button.active { border-color: var(--brass); color: var(--brass); }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 26px; font-weight: 700; margin: 4px 0; color: var(--brass); }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .alert {
+      display: none;
+      background: rgba(224, 108, 101, 0.14);
+      border: 1px solid var(--err);
+      color: #ffd3cf;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .alert.show { display: block; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .card h2 { font-size: 14px; color: var(--brass); margin-bottom: 12px; }
+    .bars { display: flex; align-items: flex-end; gap: 6px; height: 150px; padding-top: 8px; }
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; gap: 4px; min-width: 0; }
+    .bar-pair { display: flex; align-items: flex-end; gap: 2px; height: 120px; width: 100%; justify-content: center; }
+    .bar { width: 42%; max-width: 12px; border-radius: 3px 3px 0 0; min-height: 2px; }
+    .bar.pv { background: #4f8f76; }
+    .bar.dec { background: var(--brass); }
+    .bar-date { font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .dist-row { margin-bottom: 8px; }
+    .dist-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+    .dist-track { height: 6px; background: #0b1410; border-radius: 99px; overflow: hidden; }
+    .dist-fill { height: 100%; background: var(--brass); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>吃了么 · 独立内网运维看板</h1>
+        <div class="meta" id="meta-updated">加载中...</div>
+      </div>
+      <div class="toolbar">
+        <button type="button" data-days="7">近 7 天</button>
+        <button type="button" data-days="14" class="active">近 14 天</button>
+        <button type="button" data-days="30">近 30 天</button>
+        <button type="button" id="btn-refresh">刷新</button>
+      </div>
+    </header>
+
+    <div class="alert" id="health-alert"></div>
+
+    <section class="kpis">
+      <div class="card">
+        <div class="kpi-label">今日模型决策</div>
+        <div class="kpi-val" id="kpi-decide">-</div>
+        <div class="kpi-sub" id="kpi-decide-sub">-</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">今日访问 PV</div>
+        <div class="kpi-val" id="kpi-pv">-</div>
+        <div class="kpi-sub" id="kpi-pv-sub">-</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">今日 BYOK 占比</div>
+        <div class="kpi-val" id="kpi-byok">-</div>
+        <div class="kpi-sub" id="kpi-byok-sub">-</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">今日平均延迟</div>
+        <div class="kpi-val" id="kpi-latency">-</div>
+        <div class="kpi-sub" id="kpi-latency-sub">-</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">429 / 上游报错</div>
+        <div class="kpi-val" id="kpi-ops">-</div>
+        <div class="kpi-sub" id="kpi-ops-sub">-</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 id="chart-title">趋势图（绿: PV / 金: 模型决策）</h2>
+      <div class="bars" id="chart-bars"></div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>裁决形态分布</h2>
+        <div id="verdict-dist"></div>
+      </div>
+      <div class="card">
+        <h2>模型调用分布</h2>
+        <div id="model-dist"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>每日明细</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>PV</th>
+              <th>分享落地</th>
+              <th>移动/桌面</th>
+              <th>决策次数</th>
+              <th>Web/插件</th>
+              <th>BYOK/公共</th>
+              <th>短路</th>
+              <th>429</th>
+              <th>上游报错</th>
+              <th>平均延迟</th>
+            </tr>
+          </thead>
+          <tbody id="daily-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    "use strict";
+    let currentDays = 14;
+    const VERDICT_NAMES = {
+      decisive_pick: "拍板落定 (decisive_pick)",
+      soft_pick: "倾向建议 (soft_pick)",
+      dilemma_duel: "势均力敌 (dilemma_duel)",
+      indifference: "盲盒邀约 (indifference)",
+      impasse: "神仙难救 (impasse)",
+    };
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function renderDist(containerId, mapObj) {
+      const box = document.getElementById(containerId);
+      box.replaceChildren();
+      const entries = Object.entries(mapObj || {}).sort((a, b) => b[1] - a[1]);
+      const sum = entries.reduce((acc, [, v]) => acc + v, 0);
+      if (entries.length === 0 || sum === 0) {
+        box.appendChild(el("div", "kpi-sub", "暂无统计数据"));
+        return;
+      }
+      for (const [k, v] of entries) {
+        const pct = Math.round((v / sum) * 100);
+        const row = el("div", "dist-row");
+        const head = el("div", "dist-head");
+        head.appendChild(el("span", "", VERDICT_NAMES[k] || k));
+        head.appendChild(el("span", "", `${v} (${pct}%)`));
+        const track = el("div", "dist-track");
+        const fill = el("div", "dist-fill");
+        fill.style.width = `${pct}%`;
+        track.appendChild(fill);
+        row.appendChild(head);
+        row.appendChild(track);
+        box.appendChild(row);
+      }
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch(`/api/stats?days=${currentDays}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const today = data.today;
+        const totals = data.totals;
+
+        document.getElementById("meta-updated").textContent =
+          `独立管理端口 · 纯聚合无隐私明细 · 更新于 ${String(data.updated_at || "").slice(0, 19).replace("T", " ")}`;
+        document.getElementById("chart-title").textContent =
+          `近 ${data.days} 天趋势（绿: PV / 金: 模型决策）`;
+
+        document.getElementById("kpi-decide").textContent = String(today.decide_total);
+        document.getElementById("kpi-decide-sub").textContent =
+          `Web ${today.decide_web} · 插件 ${today.decide_plugin} · 窗口累计 ${totals.decide_total}`;
+
+        const mobPct = today.page_views > 0 ? Math.round((today.mobile_views / today.page_views) * 100) : 0;
+        document.getElementById("kpi-pv").textContent = String(today.page_views);
+        document.getElementById("kpi-pv-sub").textContent =
+          `分享落地 ${today.share_views} · 移动端 ${mobPct}% · 窗口累计 ${totals.page_views}`;
+
+        const todayByokPct = today.decide_total > 0 ? Math.round((today.decide_byok / today.decide_total) * 100) : 0;
+        const totByokPct = totals.decide_total > 0 ? Math.round((totals.decide_byok / totals.decide_total) * 100) : 0;
+        document.getElementById("kpi-byok").textContent = `${todayByokPct}%`;
+        document.getElementById("kpi-byok-sub").textContent =
+          `今日 ${today.decide_byok}/${today.decide_total} · 窗口 ${totByokPct}%`;
+
+        document.getElementById("kpi-latency").textContent = `${today.avg_latency_ms} ms`;
+        document.getElementById("kpi-latency-sub").textContent =
+          `窗口均值 ${totals.avg_latency_ms} ms`;
+
+        document.getElementById("kpi-ops").textContent = `${today.quota_429} / ${today.upstream_error}`;
+        document.getElementById("kpi-ops-sub").textContent =
+          `今日短路 ${today.shortcut_calls} · 窗口报错 ${totals.upstream_error}`;
+
+        const alertEl = document.getElementById("health-alert");
+        if (today.upstream_error > 0 || today.quota_429 >= 5) {
+          alertEl.classList.add("show");
+          alertEl.textContent =
+            `运维提醒：今日检测到上游报错 ${today.upstream_error} 次，429 限流 ${today.quota_429} 次，请检查上游 API Key 与网络连通性。`;
+        } else {
+          alertEl.classList.remove("show");
+        }
+
+        const bars = document.getElementById("chart-bars");
+        bars.replaceChildren();
+        const maxVal = Math.max(1, ...data.series.map((d) => Math.max(d.page_views, d.decide_total)));
+        for (const d of data.series) {
+          const col = el("div", "bar-col");
+          col.title = `${d.date}\nWeb PV: ${d.page_views}\n决策调用: ${d.decide_total}`;
+          const pair = el("div", "bar-pair");
+          const pvBar = el("div", "bar pv");
+          pvBar.style.height = `${Math.round((d.page_views / maxVal) * 100)}%`;
+          const decBar = el("div", "bar dec");
+          decBar.style.height = `${Math.round((d.decide_total / maxVal) * 100)}%`;
+          pair.appendChild(pvBar);
+          pair.appendChild(decBar);
+          col.appendChild(pair);
+          col.appendChild(el("div", "bar-date", String(d.date).slice(5)));
+          bars.appendChild(col);
+        }
+
+        renderDist("verdict-dist", totals.verdicts);
+        renderDist("model-dist", totals.models);
+
+        const tbody = document.getElementById("daily-tbody");
+        tbody.replaceChildren();
+        for (const d of [...data.series].reverse()) {
+          const tr = document.createElement("tr");
+          tr.appendChild(el("td", "", d.date));
+          tr.appendChild(el("td", "", d.page_views));
+          tr.appendChild(el("td", "", d.share_views));
+          tr.appendChild(el("td", "", `${d.mobile_views} / ${d.desktop_views}`));
+          const tdTotal = document.createElement("td");
+          tdTotal.appendChild(el("strong", "", d.decide_total));
+          tr.appendChild(tdTotal);
+          tr.appendChild(el("td", "", `${d.decide_web} / ${d.decide_plugin}`));
+          tr.appendChild(el("td", "", `${d.decide_byok} / ${d.decide_public}`));
+          tr.appendChild(el("td", "", d.shortcut_calls));
+          tr.appendChild(el("td", d.quota_429 > 0 ? "warn" : "", d.quota_429));
+          tr.appendChild(el("td", d.upstream_error > 0 ? "err" : "ok", d.upstream_error));
+          tr.appendChild(el("td", "", `${d.avg_latency_ms} ms`));
+          tbody.appendChild(tr);
+        }
+      } catch (err) {
+        document.getElementById("meta-updated").textContent = `加载失败：${err.message}`;
+      }
+    }
+
+    document.querySelectorAll("[data-days]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-days]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentDays = Number(btn.dataset.days);
+        void loadStats();
+      });
+    });
+    document.getElementById("btn-refresh").addEventListener("click", () => void loadStats());
+    void loadStats();
+  </script>
+</body>
+</html>
