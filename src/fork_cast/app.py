@@ -1,5 +1,6 @@
 import hashlib
 import random
+import time
 from pathlib import Path
 from typing import List, Optional
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -25,12 +26,14 @@ from fork_cast.models import (
 )
 from fork_cast.config import GEMINI_API_KEY, PUBLIC_POOL_MODEL
 from fork_cast.quota import quota_manager, get_beijing_today, QuotaManager
+from fork_cast.stats import stats_manager, StatsManager
 from fork_cast.storage import CandidateStorage, HistoryStorage
 from fork_cast.engine import DecisionEngine
 from fork_cast.copy_manager import copy_manager
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_INDEX = STATIC_DIR / "index.html"
+STATIC_STATS = STATIC_DIR / "stats.html"
 DEMO_FLAT_HTML = Path(__file__).resolve().parent.parent.parent / "docs" / "demo-flat.html"
 STATIC_FAVICON = STATIC_DIR / "favicon.ico"
 REVALIDATE_HEADERS = {"Cache-Control": "no-cache, must-revalidate"}
@@ -40,6 +43,7 @@ def create_app(
     candidate_storage: Optional[CandidateStorage] = None,
     history_storage: Optional[HistoryStorage] = None,
     quota_manager_instance: Optional[QuotaManager] = None,
+    stats_manager_instance: Optional[StatsManager] = None,
     mock: bool = False
 ) -> FastAPI:
     app = FastAPI(
@@ -63,6 +67,7 @@ def create_app(
     cs = candidate_storage or CandidateStorage()
     hs = history_storage or HistoryStorage()
     qm = quota_manager_instance or quota_manager
+    sm = stats_manager_instance or stats_manager
     engine = DecisionEngine(
         candidate_storage=cs,
         history_storage=hs,
@@ -124,8 +129,14 @@ def create_app(
         }
 
         if request.headers.get("if-none-match") == etag:
+            ua = (request.headers.get("User-Agent") or "").lower()
+            is_mobile = any(k in ua for k in ("iphone", "ipad", "android", "mobile", "harmony"))
+            sm.record_page_view(is_share=(request.query_params.get("share") == "1"), is_mobile=is_mobile)
             return Response(status_code=304, headers=headers)
 
+        ua = (request.headers.get("User-Agent") or "").lower()
+        is_mobile = any(k in ua for k in ("iphone", "ipad", "android", "mobile", "harmony"))
+        sm.record_page_view(is_share=(request.query_params.get("share") == "1"), is_mobile=is_mobile)
         return HTMLResponse(content=injected_html, headers=headers)
     @app.get("/favicon.ico", include_in_schema=False)
     def serve_favicon():
@@ -200,6 +211,7 @@ def create_app(
         if not has_byok and not engine.mock:
             allowed, used, remaining = qm.check_and_consume(client_ip, dev_id)
             if not allowed:
+                sm.record_quota_429()
                 raise HTTPException(
                     status_code=429,
                     detail=f"今日 {qm.limit} 次免费额度已用尽（北京时间次日重置）。请在设置中配置个人 API Key 继续使用！"
@@ -214,6 +226,7 @@ def create_app(
         effective_model = req.model if has_byok else PUBLIC_POOL_MODEL
         effective_base_url = req.base_url if has_byok else None
 
+        started = time.perf_counter()
         decision = await engine.decide(
             craving=req.craving,
             exclusions=req.exclusions,
@@ -223,6 +236,18 @@ def create_app(
             base_url=effective_base_url,
             model=effective_model,
             history_window_hours=req.history_window_hours
+        )
+        latency_ms = (time.perf_counter() - started) * 1000.0
+        referer = (request.headers.get("referer") or "").lower()
+        origin = (request.headers.get("origin") or "").lower()
+        is_plugin = ("orahako" in referer) or ("orahako" in origin) or (not referer and not origin)
+        sm.record_decision(
+            byok=has_byok,
+            model=decision.model,
+            verdict=decision.verdict.value,
+            latency_ms=latency_ms,
+            fallback=decision.fallback_used,
+            is_plugin=is_plugin,
         )
 
         decision.quota_remaining = quota_rem
@@ -247,6 +272,7 @@ def create_app(
             )
 
         chosen = random.choice(available)
+        sm.record_blind_box()
         msg = copy_manager.load_copy().get("engine_messages", {}).get(
             "blind_box_reveal", "盲盒揭晓！今天的随机美味是：【{chosen}】！"
         ).format(chosen=chosen)
@@ -308,6 +334,26 @@ def create_app(
             )
         except ValueError as e:
             raise HTTPException(status_code=404, detail=str(e))
+
+    def _ensure_private_stats_access(request: Request) -> None:
+        if (
+            request.headers.get("X-Forwarded-For")
+            or request.headers.get("X-Forwarded-Host")
+            or request.headers.get("CF-Connecting-IP")
+        ):
+            raise HTTPException(status_code=404, detail="Not Found")
+
+    @app.get("/stats", include_in_schema=False)
+    def serve_stats_dashboard(request: Request):
+        _ensure_private_stats_access(request)
+        if STATIC_STATS.exists():
+            return FileResponse(STATIC_STATS, headers=REVALIDATE_HEADERS)
+        raise HTTPException(status_code=404, detail="Stats dashboard not found")
+
+    @app.get("/api/stats", include_in_schema=False)
+    def get_stats_summary(request: Request, days: int = Query(default=14, ge=1, le=90)):
+        _ensure_private_stats_access(request)
+        return sm.get_summary(days=days)
 
     return app
 

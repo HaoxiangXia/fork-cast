@@ -81,6 +81,7 @@ class DecisionResponse(BaseModel):
         default=None,
         description="Daily free quota limit"
     )
+    fallback_used: bool = Field(default=False, exclude=True)
 
 
 

@@ -274,7 +274,9 @@ class DecisionEngine:
                 body = resp.json()
         except Exception as e:
             print(f"[{active_model.upper()} API WARNING] Model API call failed ({type(e).__name__}: {e}). Falling back to simulation mode.")
-            return await self._mock_decide(craving, state, effective_pool, persist_server, model=active_model)
+            res = await self._mock_decide(craving, state, effective_pool, persist_server, model=active_model)
+            res.fallback_used = True
+            return res
 
         answers = body.get("answers") or {}
         achievable_ans = answers.get("is_achievable") or {}
@@ -341,7 +343,9 @@ class DecisionEngine:
             )
         except Exception as e:
             print(f"[{active_model.upper()} API WARNING] Model API call failed ({type(e).__name__}: {e}). Falling back to simulation mode.")
-            return await self._mock_decide(craving, state, effective_pool, persist_server, model=active_model)
+            res = await self._mock_decide(craving, state, effective_pool, persist_server, model=active_model)
+            res.fallback_used = True
+            return res
 
         achievable_ans = response.answers.get("is_achievable")
         indifferent_ans = response.answers.get("is_indifferent")
