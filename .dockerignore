@@ -10,7 +10,9 @@ scripts
 apps/orahako-plugin
 node_modules
 **/node_modules
+server/bin
 server/web/dist
+logo.jpeg
 *.db
 *.db-wal
 *.db-shm
