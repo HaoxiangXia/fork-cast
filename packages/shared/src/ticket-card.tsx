@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { getQRCodePathData } from "./qrcode"
+import { tryGetQRCodePathData } from "./qrcode"
 import type { DecisionResponse, TranslateFn, VerdictType } from "./types"
 
 export interface TicketPaperProps {
@@ -38,7 +38,7 @@ export function TicketPaper({
     (decision.verdict === "impasse" ? t("ticket.dishImpasse") : t("ticket.dishIndifference"))
 
   const stampLabel = t(`ticket.stamps.${decision.verdict}`)
-  const { viewBoxSize, path } = getQRCodePathData(shareUrl, 2)
+  const qrData = tryGetQRCodePathData(shareUrl, 2)
 
   const probEntries = Object.entries(decision.probabilities ?? {})
   const topPairs = probEntries
@@ -81,16 +81,22 @@ export function TicketPaper({
           <div className="fc-receipt-footer-section">
             <div className="fc-receipt-qr-row">
               <div className="fc-receipt-qr-box">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}
-                  width={56}
-                  height={56}
-                  shapeRendering="crispEdges"
-                >
-                  <rect width="100%" height="100%" fill="#FFFDF5" />
-                  <path d={path} fill="#231911" />
-                </svg>
+                {qrData ? (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox={`0 0 ${qrData.viewBoxSize} ${qrData.viewBoxSize}`}
+                    width={56}
+                    height={56}
+                    shapeRendering="crispEdges"
+                  >
+                    <rect width="100%" height="100%" fill="#FFFDF5" />
+                    <path d={qrData.path} fill="#231911" />
+                  </svg>
+                ) : (
+                  <span className="fc-receipt-qr-fallback" role="img" aria-label={t("ticket.qrUnavailable")}>
+                    {t("ticket.qrUnavailable")}
+                  </span>
+                )}
               </div>
               <div className="fc-receipt-qr-meta">
                 <div className="fc-receipt-serial">

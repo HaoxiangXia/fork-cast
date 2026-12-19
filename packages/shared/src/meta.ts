@@ -1,6 +1,6 @@
 import type { HistoryEntry } from "./types"
 
-export const APP_VERSION = "2.0.0"
+export const APP_VERSION = "2.1.0"
 export const DEFAULT_SERVER_URL = "https://eat.march7th.codes"
 export const GATEWAY_URL_DEFAULT_DISPLAY = "https://eat.march7th.codes"
 export const GATEWAY_URL_JEV = "https://api.typesafe.ai"
@@ -130,4 +130,46 @@ export function sanitizeShareUrl(baseUrl: string, dish: string, quote?: string):
     params.set("quote", quote.trim().slice(0, 160))
   }
   return `${base}/?${params.toString()}`
+}
+
+const COMPACT_QR_URL_MAX_BYTES = 180
+
+function utf8ByteLength(text: string): number {
+  let bytes = 0
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i)
+    if (code < 0x80) {
+      bytes += 1
+    } else if (code < 0x800) {
+      bytes += 2
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+      const next = text.charCodeAt(i + 1)
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4
+        i += 1
+      } else {
+        bytes += 3
+      }
+    } else {
+      bytes += 3
+    }
+  }
+  return bytes
+}
+
+export function buildCompactQrUrl(baseUrl: string, dish: string): string {
+  const base = baseUrl.replace(/\/+$/, "")
+  const build = (value: string) =>
+    `${base}/?${new URLSearchParams({ share: "1", dish: value }).toString()}`
+
+  const full = build(dish)
+  if (utf8ByteLength(full) <= COMPACT_QR_URL_MAX_BYTES) return full
+
+  const chars = Array.from(dish)
+  while (chars.length > 0) {
+    chars.pop()
+    const candidate = build(chars.join(""))
+    if (utf8ByteLength(candidate) <= COMPACT_QR_URL_MAX_BYTES) return candidate
+  }
+  return base || baseUrl
 }

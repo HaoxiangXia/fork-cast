@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react"
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ErrorInfo,
+  type ReactNode,
+} from "react"
 import { useForkCastPlatform } from "./adapters"
 import { BlindBoxModal } from "./blindbox-modal"
 import { DuelModal } from "./duel-modal"
-import { sanitizeShareUrl } from "./meta"
+import { buildCompactQrUrl } from "./meta"
 import { SettingsModal } from "./settings-modal"
 import { ShareModal } from "./share-modal"
 import { TicketCard } from "./ticket-card"
@@ -22,6 +31,48 @@ interface ClockParts {
   readonly hour: string
   readonly min: string
   readonly sec: string
+}
+
+interface TicketErrorBoundaryProps {
+  readonly children: ReactNode
+  readonly fallback: ReactNode
+}
+
+interface TicketErrorBoundaryState {
+  readonly hasError: boolean
+}
+
+class TicketErrorBoundary extends Component<TicketErrorBoundaryProps, TicketErrorBoundaryState> {
+  state: TicketErrorBoundaryState = { hasError: false }
+
+  static getDerivedStateFromError(): TicketErrorBoundaryState {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error("Fork-Cast ticket render error", error, info.componentStack)
+  }
+
+  render(): ReactNode {
+    return this.state.hasError ? this.props.fallback : this.props.children
+  }
+}
+
+function TicketFallback({ t }: { readonly t: TranslateFn }): ReactNode {
+  return (
+    <div className="fc-ticket-assembly">
+      <div className="fc-ticket-paper-card">
+        <article className="fc-diner-ticket">
+          <div className="fc-diner-inner-frame">
+            <div className="fc-ticket-verdict-box" role="alert">
+              <div className="fc-verdict-dish">{t("ticket.renderFallbackTitle")}</div>
+              <div className="fc-verdict-alt">{t("ticket.renderFallbackDesc")}</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  )
 }
 
 function readClockParts(): ClockParts {
@@ -132,6 +183,7 @@ export interface ForkCastViewProps {
   readonly iconUrl?: string
   readonly shareOrigin: string
   readonly showServerUrlEditor?: boolean
+  readonly suppressAutoWelcome?: boolean
   readonly topBanner?: ReactNode
   readonly submitDecision: (craving: string) => Promise<boolean>
   readonly acceptDish: (dish: string) => void
@@ -161,6 +213,7 @@ export function ForkCastView({
   iconUrl,
   shareOrigin,
   showServerUrlEditor = true,
+  suppressAutoWelcome = false,
   topBanner,
   submitDecision,
   acceptDish,
@@ -201,10 +254,10 @@ export function ForkCastView({
   useEffect(() => {
     if (!hydrated || welcomeAutoCheckedRef.current) return
     welcomeAutoCheckedRef.current = true
-    if (!data.welcomeSeen) {
+    if (!data.welcomeSeen && !suppressAutoWelcome) {
       openWelcome()
     }
-  }, [data.welcomeSeen, hydrated, openWelcome])
+  }, [data.welcomeSeen, hydrated, openWelcome, suppressAutoWelcome])
 
   const cutoff = Date.now() - data.historyWindowHours * 3600 * 1000
   const recentDishes = data.history
@@ -273,7 +326,7 @@ export function ForkCastView({
         ? t("ticket.dishImpasse")
         : t("ticket.dishIndifference"))
     : ""
-  const shareUrl = sanitizeShareUrl(shareOrigin, activeDish, session.lastDecision?.message)
+  const qrUrl = buildCompactQrUrl(shareOrigin, activeDish)
   const trimmedCraving = craving.trim()
 
   return (
@@ -525,28 +578,30 @@ export function ForkCastView({
 
           {session.lastDecision && (
             <div className="fc-slip-viewport">
-              <TicketCard
-                decision={session.lastDecision}
-                serialNo={session.ticketSerial}
-                timeStr={session.ticketTime}
-                shareUrl={shareUrl}
-                t={t}
-                onAccept={handleAcceptMeal}
-                onRevoke={handleRevokeMeal}
-                onOpenShare={() => {
-                  performHaptic?.("tap")
-                  openShare()
-                }}
-                onRefocus={handleRefocus}
-                onOpenBlindBox={() => {
-                  performHaptic?.("tap")
-                  openBlindBox()
-                }}
-                onOpenDuel={() => {
-                  performHaptic?.("tap")
-                  openDuel()
-                }}
-              />
+              <TicketErrorBoundary key={session.ticketSerial} fallback={<TicketFallback t={t} />}>
+                <TicketCard
+                  decision={session.lastDecision}
+                  serialNo={session.ticketSerial}
+                  timeStr={session.ticketTime}
+                  shareUrl={qrUrl}
+                  t={t}
+                  onAccept={handleAcceptMeal}
+                  onRevoke={handleRevokeMeal}
+                  onOpenShare={() => {
+                    performHaptic?.("tap")
+                    openShare()
+                  }}
+                  onRefocus={handleRefocus}
+                  onOpenBlindBox={() => {
+                    performHaptic?.("tap")
+                    openBlindBox()
+                  }}
+                  onOpenDuel={() => {
+                    performHaptic?.("tap")
+                    openDuel()
+                  }}
+                />
+              </TicketErrorBoundary>
             </div>
           )}
         </section>
@@ -640,7 +695,7 @@ export function ForkCastView({
         craving={session.lastCraving}
         serialNo={session.ticketSerial}
         timeStr={session.ticketTime}
-        shareUrl={shareUrl}
+        shareUrl={qrUrl}
         iconUrl={iconUrl}
         t={t}
         onClose={closeShare}

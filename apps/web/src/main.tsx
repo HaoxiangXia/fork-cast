@@ -1,4 +1,13 @@
-import { StrictMode, useCallback, useEffect, useMemo, useState } from "react"
+import {
+  Component,
+  StrictMode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ErrorInfo,
+  type ReactNode,
+} from "react"
 import { createRoot } from "react-dom/client"
 import { Toaster, toast } from "sonner"
 import "@fork-cast/shared/machine.css"
@@ -41,23 +50,85 @@ const LS_KEYS = {
   welcomeSeen: "chilema_welcome_seen",
 } as const
 
+interface RootErrorBoundaryProps {
+  readonly children: ReactNode
+}
+
+interface RootErrorBoundaryState {
+  readonly hasError: boolean
+}
+
+class RootErrorBoundary extends Component<RootErrorBoundaryProps, RootErrorBoundaryState> {
+  state: RootErrorBoundaryState = { hasError: false }
+
+  static getDerivedStateFromError(): RootErrorBoundaryState {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error("Fork-Cast web root render error", error, info.componentStack)
+  }
+
+  render(): ReactNode {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            minHeight: "100dvh",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "24px",
+            background: "#130c07",
+            color: "#F4E7C8",
+            textAlign: "center",
+            lineHeight: 1.6,
+          }}
+        >
+          <div style={{ maxWidth: "420px" }}>
+            <div style={{ fontSize: "18px", fontWeight: 800, marginBottom: "8px" }}>吃了么</div>
+            <div>页面暂时无法显示，请刷新重试。</div>
+          </div>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
+function safeGetItem(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function safeSetItem(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Ignore storage errors (private mode / restricted WebView / quota exceeded)
+  }
+}
+
 function loadInitialData(): ForkCastDataState {
-  let deviceId = localStorage.getItem(LS_KEYS.deviceId) || ""
+  let deviceId = safeGetItem(LS_KEYS.deviceId) || ""
   if (!deviceId) {
     deviceId = generateDeviceId()
-    localStorage.setItem(LS_KEYS.deviceId, deviceId)
+    safeSetItem(LS_KEYS.deviceId, deviceId)
   }
-  const rawModel = (localStorage.getItem(LS_KEYS.model) || "gemini-decision-1").trim()
+  const rawModel = (safeGetItem(LS_KEYS.model) || "gemini-decision-1").trim()
   const model: DecisionModelId =
     rawModel === "jev-latest" || rawModel === "d1:free" ? rawModel : "gemini-decision-1"
 
-  const rawHours = parseInt(localStorage.getItem(LS_KEYS.historyHours) || "48", 10)
+  const rawHours = parseInt(safeGetItem(LS_KEYS.historyHours) || "48", 10)
   const historyWindowHours =
     Number.isFinite(rawHours) && rawHours >= 1 && rawHours <= 8760 ? rawHours : 48
 
   let candidates: string[] = [...DEFAULT_PRESET_CANDIDATES]
   try {
-    const parsed = JSON.parse(localStorage.getItem(LS_KEYS.candidates) || "null") as unknown
+    const parsed = JSON.parse(safeGetItem(LS_KEYS.candidates) || "null") as unknown
     if (Array.isArray(parsed) && parsed.length > 0) {
       candidates = parsed
         .map((x) => String(x).trim())
@@ -70,7 +141,7 @@ function loadInitialData(): ForkCastDataState {
 
   let history: HistoryEntry[] = []
   try {
-    const parsed = JSON.parse(localStorage.getItem(LS_KEYS.history) || "[]") as unknown
+    const parsed = JSON.parse(safeGetItem(LS_KEYS.history) || "[]") as unknown
     if (Array.isArray(parsed)) {
       history = (parsed as HistoryEntry[]).slice(-MAX_HISTORY_ENTRIES)
     }
@@ -83,7 +154,7 @@ function loadInitialData(): ForkCastDataState {
     serverUrl: "", // Web client calls same-origin Go backend
     model,
     historyWindowHours,
-    welcomeSeen: localStorage.getItem(LS_KEYS.welcomeSeen) === "1",
+    welcomeSeen: safeGetItem(LS_KEYS.welcomeSeen) === "1",
     candidates,
     history,
   }
@@ -91,8 +162,8 @@ function loadInitialData(): ForkCastDataState {
 
 function loadInitialSecrets(): ForkCastSecretState {
   return {
-    apiKey: (localStorage.getItem(LS_KEYS.apiKey) || "").trim(),
-    gatewayBaseUrl: (localStorage.getItem(LS_KEYS.baseUrl) || "").trim(),
+    apiKey: (safeGetItem(LS_KEYS.apiKey) || "").trim(),
+    gatewayBaseUrl: (safeGetItem(LS_KEYS.baseUrl) || "").trim(),
   }
 }
 
@@ -123,6 +194,10 @@ function WebApp() {
     settingsOpen: false,
     welcomeOpen: false,
   })
+  const isSharedLanding = useMemo(() => {
+    const params = new URLSearchParams(window.location.search)
+    return params.get("share") === "1" && Boolean((params.get("dish") || "").trim())
+  }, [])
   const [sharedBanner, setSharedBanner] = useState<{ dish: string; quote: string } | null>(null)
 
   const adapter = useMemo<ForkCastPlatformAdapter>(
@@ -139,17 +214,17 @@ function WebApp() {
 
   // Persist data & secrets to localStorage
   useEffect(() => {
-    localStorage.setItem(LS_KEYS.deviceId, data.deviceId)
-    localStorage.setItem(LS_KEYS.model, data.model)
-    localStorage.setItem(LS_KEYS.historyHours, String(data.historyWindowHours))
-    localStorage.setItem(LS_KEYS.candidates, JSON.stringify(data.candidates))
-    localStorage.setItem(LS_KEYS.history, JSON.stringify(data.history))
-    localStorage.setItem(LS_KEYS.welcomeSeen, data.welcomeSeen ? "1" : "0")
+    safeSetItem(LS_KEYS.deviceId, data.deviceId)
+    safeSetItem(LS_KEYS.model, data.model)
+    safeSetItem(LS_KEYS.historyHours, String(data.historyWindowHours))
+    safeSetItem(LS_KEYS.candidates, JSON.stringify(data.candidates))
+    safeSetItem(LS_KEYS.history, JSON.stringify(data.history))
+    safeSetItem(LS_KEYS.welcomeSeen, data.welcomeSeen ? "1" : "0")
   }, [data])
 
   useEffect(() => {
-    localStorage.setItem(LS_KEYS.apiKey, secrets.apiKey)
-    localStorage.setItem(LS_KEYS.baseUrl, secrets.gatewayBaseUrl)
+    safeSetItem(LS_KEYS.apiKey, secrets.apiKey)
+    safeSetItem(LS_KEYS.baseUrl, secrets.gatewayBaseUrl)
   }, [secrets])
 
   const refreshQuota = useCallback(async () => {
@@ -412,7 +487,14 @@ function WebApp() {
 
   return (
     <ForkCastPlatformProvider adapter={adapter}>
-      <Toaster position="top-center" richColors />
+      <Toaster
+        position="bottom-center"
+        visibleToasts={2}
+        duration={2400}
+        richColors
+        offset={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)" }}
+        mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)" }}
+      />
       <ForkCastView
         data={data}
         secrets={secrets}
@@ -422,6 +504,7 @@ function WebApp() {
         iconUrl="/apple-touch-icon.png"
         shareOrigin={window.location.origin}
         showServerUrlEditor={false}
+        suppressAutoWelcome={isSharedLanding}
         topBanner={topBannerNode}
         submitDecision={submitDecision}
         acceptDish={() => setSession((prev) => ({ ...prev, lastDecision: null }))}
@@ -481,6 +564,8 @@ function WebApp() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <WebApp />
+    <RootErrorBoundary>
+      <WebApp />
+    </RootErrorBoundary>
   </StrictMode>
 )

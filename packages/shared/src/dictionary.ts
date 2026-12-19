@@ -106,6 +106,9 @@ export const forkCastMessages = {
       qrTitle: "扫码核验 · 查看同款决策",
       qrSub: "吃了么 · 随性就餐决策机",
       qrTag: "SYSTEM 1 MODEL PROBABILISTIC PICK",
+      qrUnavailable: "QR 暂不可用",
+      renderFallbackTitle: "餐券暂时无法显示",
+      renderFallbackDesc: "请重试或直接复制分享链接",
       notice: "※ 凭此券准时就餐 · 建议趁热享用 ※",
       actions: {
         eat: "去吃！",
@@ -334,6 +337,9 @@ export const forkCastMessages = {
       qrTitle: "Scan · Share Decision",
       qrSub: "Fork-Cast · Meal Decision Machine",
       qrTag: "SYSTEM 1 MODEL PROBABILISTIC PICK",
+      qrUnavailable: "QR unavailable",
+      renderFallbackTitle: "Ticket unavailable",
+      renderFallbackDesc: "Please retry or copy the share link.",
       notice: "※ Redeem promptly · Best enjoyed hot ※",
       actions: {
         eat: "Eat This!",

@@ -98,7 +98,12 @@ interface RSBlock {
 }
 
 function getRSBlocks(typeNumber: number, errorCorrectLevel: number): RSBlock[] {
-  const rsBlock = RS_BLOCK_TABLE[(typeNumber - 1) * 4 + (errorCorrectLevel === 1 ? 0 : 1)]!
+  const tableIndex = (typeNumber - 1) * 4 + (errorCorrectLevel === 1 ? 0 : 1)
+  const rsBlock =
+    typeNumber >= 1 && typeNumber <= 10 ? RS_BLOCK_TABLE[tableIndex] : undefined
+  if (!rsBlock) {
+    throw new Error("QR_CAPACITY_EXCEEDED")
+  }
   const length = rsBlock.length / 3
   const list: RSBlock[] = []
   for (let i = 0; i < length; i += 1) {
@@ -216,6 +221,9 @@ class QRCode {
           this.typeNumber = typeNumber
           break
         }
+      }
+      if (this.typeNumber < 1) {
+        throw new Error("QR_CAPACITY_EXCEEDED")
       }
     }
     this.makeImpl(false, this.getBestMaskPattern())
@@ -466,4 +474,15 @@ export function getQRCodePathData(text: string, margin = 2): {
     }
   }
   return { viewBoxSize, path }
+}
+
+export function tryGetQRCodePathData(text: string, margin = 2): {
+  readonly viewBoxSize: number
+  readonly path: string
+} | null {
+  try {
+    return getQRCodePathData(text, margin)
+  } catch {
+    return null
+  }
 }
