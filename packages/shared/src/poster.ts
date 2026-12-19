@@ -1,6 +1,117 @@
 import { createQRCodeMatrix } from "./qrcode"
 import type { DecisionResponse, TranslateFn, VerdictType } from "./types"
 
+type CornerRadius = number | readonly [number, number, number, number]
+
+const LOGO_LOAD_TIMEOUT_MS = 3000
+const logoImageCache = new Map<string, HTMLImageElement>()
+const logoImageInFlight = new Map<string, Promise<HTMLImageElement | null>>()
+
+function clampRadius(radius: number, limit: number): number {
+  if (!Number.isFinite(radius) || radius <= 0) return 0
+  return Math.min(radius, limit)
+}
+
+function isCrossOriginHttpUrl(iconUrl: string): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    const parsed = new URL(iconUrl, window.location.href)
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false
+    return parsed.origin !== window.location.origin
+  } catch {
+    return false
+  }
+}
+
+function loadLogoImageOnce(iconUrl: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const image = new Image()
+    let settled = false
+    let timer: number | undefined
+
+    const finish = (result: HTMLImageElement | null) => {
+      if (settled) return
+      settled = true
+      if (timer !== undefined) window.clearTimeout(timer)
+      image.onload = null
+      image.onerror = null
+      resolve(result)
+    }
+
+    if (isCrossOriginHttpUrl(iconUrl)) {
+      image.crossOrigin = "anonymous"
+    }
+
+    image.onload = () => {
+      if (typeof image.decode === "function") {
+        image.decode().then(
+          () => finish(image),
+          () => finish(null)
+        )
+        return
+      }
+      finish(image)
+    }
+    image.onerror = () => finish(null)
+    timer = window.setTimeout(() => finish(null), LOGO_LOAD_TIMEOUT_MS)
+    image.src = iconUrl
+  })
+}
+
+export function loadLogoImage(iconUrl: string): Promise<HTMLImageElement | null> {
+  const url = iconUrl.trim()
+  if (!url) return Promise.resolve(null)
+
+  const cached = logoImageCache.get(url)
+  if (cached) return Promise.resolve(cached)
+
+  const pending = logoImageInFlight.get(url)
+  if (pending) return pending
+
+  const request = loadLogoImageOnce(url)
+    .then((image) => {
+      if (image && image.naturalWidth > 0 && image.naturalHeight > 0) {
+        logoImageCache.set(url, image)
+        return image
+      }
+      return null
+    })
+    .finally(() => {
+      logoImageInFlight.delete(url)
+    })
+  logoImageInFlight.set(url, request)
+  return request
+}
+
+export function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: CornerRadius
+): void {
+  const limit = Math.min(Math.abs(w), Math.abs(h)) / 2
+  const [rawTl, rawTr, rawBr, rawBl] =
+    typeof radius === "number" ? [radius, radius, radius, radius] : radius
+  const tl = clampRadius(rawTl, limit)
+  const tr = clampRadius(rawTr, limit)
+  const br = clampRadius(rawBr, limit)
+  const bl = clampRadius(rawBl, limit)
+
+  ctx.beginPath()
+  ctx.moveTo(x + tl, y)
+  ctx.lineTo(x + w - tr, y)
+  if (tr > 0) ctx.arcTo(x + w, y, x + w, y + tr, tr)
+  ctx.lineTo(x + w, y + h - br)
+  if (br > 0) ctx.arcTo(x + w, y + h, x + w - br, y + h, br)
+  ctx.lineTo(x + bl, y + h)
+  if (bl > 0) ctx.arcTo(x, y + h, x, y + h - bl, bl)
+  ctx.lineTo(x, y + tl)
+  if (tl > 0) ctx.arcTo(x, y, x + tl, y, tl)
+  ctx.closePath()
+}
+
 function stampColor(verdict: VerdictType): string {
   switch (verdict) {
     case "decisive_pick":
@@ -14,6 +125,66 @@ function stampColor(verdict: VerdictType): string {
   }
 }
 
+function wrapCanvasLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const chars = Array.from(text)
+  const lines: string[] = []
+  let current = ""
+
+  for (let i = 0; i < chars.length; i += 1) {
+    const next = current + chars[i]
+    if (ctx.measureText(next).width <= maxWidth) {
+      current = next
+      continue
+    }
+    if (lines.length + 1 >= maxLines) {
+      let truncated = current
+      while (truncated.length > 0 && ctx.measureText(`${truncated}…`).width > maxWidth) {
+        truncated = Array.from(truncated).slice(0, -1).join("")
+      }
+      lines.push(`${truncated}…`)
+      return lines
+    }
+    lines.push(current)
+    current = chars[i] ?? ""
+  }
+
+  if (current) lines.push(current)
+  return lines.length > 0 ? lines : [""]
+}
+
+function buildSerratedTicketPath(
+  ctx: CanvasRenderingContext2D,
+  cardX: number,
+  cardY: number,
+  cardW: number,
+  cardH: number,
+  toothW: number,
+  toothH: number
+): void {
+  ctx.beginPath()
+  ctx.moveTo(cardX, cardY + 5)
+  ctx.arcTo(cardX, cardY, cardX + 5, cardY, 5)
+  ctx.lineTo(cardX + cardW - 5, cardY)
+  ctx.arcTo(cardX + cardW, cardY, cardX + cardW, cardY + 5, 5)
+  ctx.lineTo(cardX + cardW, cardY + cardH)
+
+  const teeth = Math.max(1, Math.round(cardW / toothW))
+  const step = cardW / teeth
+  for (let i = teeth; i > 0; i -= 1) {
+    const rx = cardX + (i - 0.5) * step
+    const lx = cardX + (i - 1) * step
+    ctx.lineTo(rx, cardY + cardH + toothH)
+    ctx.lineTo(lx, cardY + cardH)
+  }
+  ctx.lineTo(cardX, cardY + 5)
+  ctx.closePath()
+}
+
 export function renderTicketPosterBlob(options: {
   readonly decision: DecisionResponse
   readonly craving: string
@@ -23,34 +194,20 @@ export function renderTicketPosterBlob(options: {
   readonly iconUrl?: string
   readonly t: TranslateFn
 }): Promise<Blob> {
-  const { decision, craving, shareUrl, serialNo, timestampText, iconUrl, t } = options
+  const { decision, shareUrl, serialNo, timestampText, iconUrl, t } = options
 
   return new Promise((resolve, reject) => {
     const run = async () => {
       const dish =
         decision.primary ??
         (decision.verdict === "impasse" ? t("ticket.dishImpasse") : t("ticket.dishIndifference"))
-      const msg = decision.message || ""
+      const msg = (decision.message || "").trim()
       const conf = decision.confidence ?? 0.95
       const alts = decision.alternatives ?? []
       const stampText = t(`ticket.stamps.${decision.verdict}`)
       const color = stampColor(decision.verdict)
 
-      const logoImg = new Image()
-      if (iconUrl) {
-        logoImg.crossOrigin = "anonymous"
-        logoImg.src = iconUrl
-        await new Promise<void>((done) => {
-          logoImg.onload = () => done()
-          logoImg.onerror = () => done()
-          setTimeout(done, 250)
-        })
-      }
-
-      const trimmedCraving = craving.trim()
-      const displayCraving = trimmedCraving
-        ? `“${trimmedCraving.length > 22 ? `${trimmedCraving.slice(0, 22)}...` : trimmedCraving}”`
-        : t("ticket.posterFallbackCraving")
+      const logoImg = iconUrl ? await loadLogoImage(iconUrl) : null
 
       const probs =
         decision.probabilities && Object.keys(decision.probabilities).length > 0
@@ -65,34 +222,47 @@ export function renderTicketPosterBlob(options: {
         : ""
 
       const w = 440
-      const cardX = 24
-      const cardW = w - 48
-      const toothW = 15
+      const cardX = 22
+      const cardY = 22
+      const cardW = w - cardX * 2
+      const toothW = 16.5
       const toothH = 9
 
-      const cravingBoxY = 74
-      const cravingH = 46
-      const cravingBottom = cravingBoxY + cravingH + 20
+      // Pre-measure wrapped quote lines on an offscreen context
+      const measureCanvas = document.createElement("canvas")
+      const mCtx = measureCanvas.getContext("2d")
+      const quoteText = msg ? `“${msg}”` : ""
+      let quoteLines: string[] = []
+      if (quoteText && mCtx) {
+        mCtx.font = "12.5px sans-serif"
+        quoteLines = wrapCanvasLines(mCtx, quoteText, cardW - 60, 2)
+      } else if (quoteText) {
+        quoteLines = [quoteText.length > 26 ? `${quoteText.slice(0, 26)}…` : quoteText]
+      }
 
-      const labelY = cravingBottom + 18
-      const slitY = labelY + 11
-      const cardY = slitY + 8 + 16
+      const distRaw = t("ticket.distribution", {
+        items: topPairsStr || t("ticket.confidencePick"),
+      })
+      let distText = distRaw
+      if (mCtx) {
+        mCtx.font = "10.5px sans-serif"
+        distText = wrapCanvasLines(mCtx, distRaw, cardW - 52, 1)[0] ?? distRaw
+      }
 
-      const headerTimeY = cardY + 44
-      const dishY = cardY + 98
+      const headerDivY = cardY + 62
+      const dishY = headerDivY + 46
       const altsH = alts.length > 0 ? 22 : 0
-      const quoteY = dishY + 16 + altsH
-      const quoteH = 42
-      const confY = quoteY + quoteH + 12
-      const confBoxH = topPairsStr ? 46 : 28
-      const divY = confY + confBoxH + 14
-      const qrBoxY = divY + 14
+      const quoteY = dishY + 18 + altsH
+      const quoteH = quoteLines.length > 1 ? 56 : 38
+      const confY = quoteY + quoteH + 14
+      const confBoxH = topPairsStr ? 48 : 30
+      const qrBoxY = confY + confBoxH + 18
       const qrX = cardX + 20
       const qrSize = 88
-      const noticeY = qrBoxY + qrSize + 22
+      const noticeY = qrBoxY + qrSize + 24
 
       const cardH = noticeY - cardY + 18
-      const h = cardY + cardH + toothH + 28
+      const h = cardY + cardH + toothH + 26
 
       const canvas = document.createElement("canvas")
       const dpr = 2
@@ -105,124 +275,100 @@ export function renderTicketPosterBlob(options: {
       }
       ctx.scale(dpr, dpr)
 
-      ctx.fillStyle = "#132B22"
+      // Warm light paper-mat background (clean contrast in both light & dark chat themes)
+      ctx.fillStyle = "#EAE2D3"
       ctx.fillRect(0, 0, w, h)
-      ctx.strokeStyle = "#A98643"
-      ctx.lineWidth = 4
-      ctx.strokeRect(2, 2, w - 4, h - 4)
 
-      ctx.fillStyle = "#0B1611"
-      ctx.fillRect(4, 4, w - 8, 52)
-      ctx.fillStyle = "#A98643"
-      ctx.fillRect(4, 55, w - 8, 1.5)
-
-      if (iconUrl && logoImg.complete && logoImg.naturalWidth > 0) {
-        ctx.drawImage(logoImg, 22, 16, 28, 28)
-      }
-
-      ctx.fillStyle = "#D8B979"
-      ctx.font = '900 18px "Songti SC", "Noto Serif SC", Georgia, serif'
-      ctx.textAlign = "left"
-      ctx.fillText(t("page.title"), iconUrl ? 60 : 24, 36)
-
-      ctx.font = "11px sans-serif"
-      ctx.fillStyle = "#B49C6D"
-      ctx.fillText(t("ticket.posterSubtitle"), iconUrl ? 125 : 92, 35)
-
-      ctx.fillStyle = "#D8B979"
-      ctx.font = '800 11.5px "Songti SC", "Noto Serif SC", sans-serif'
-      ctx.textAlign = "left"
-      ctx.fillText(t("input.label"), 24, cravingBoxY + 13)
-
-      ctx.fillStyle = "#FBF5E6"
-      ctx.beginPath()
-      ctx.roundRect(24, cravingBoxY + 20, cardW, cravingH, 5)
-      ctx.fill()
-      ctx.lineWidth = 1.2
-      ctx.strokeStyle = "rgba(158, 48, 36, 0.55)"
-      ctx.stroke()
-
-      ctx.fillStyle = "#231911"
-      ctx.font = "bold 12px sans-serif"
-      ctx.fillText(displayCraving, 36, cravingBoxY + 48)
-
-      ctx.textAlign = "center"
-      ctx.font = '800 9.5px "Songti SC", "Noto Serif SC", sans-serif'
-      ctx.fillStyle = "#B49C6D"
-      ctx.fillText(t("input.dispenserSlot"), w / 2, labelY)
-
-      ctx.fillStyle = "#040705"
-      ctx.beginPath()
-      ctx.roundRect(36, slitY, w - 72, 9, 4)
-      ctx.fill()
-      ctx.fillStyle = "#A98643"
-      ctx.fillRect(38, slitY, w - 76, 4)
-
+      // Pure serrated paper ticket with soft natural drop shadow
       ctx.save()
-      ctx.fillStyle = "rgba(0,0,0,0.42)"
-      ctx.beginPath()
-      ctx.roundRect(cardX + 4, cardY + 6, cardW, cardH, [4, 4, 0, 0])
+      ctx.shadowColor = "rgba(42, 30, 18, 0.17)"
+      ctx.shadowBlur = 18
+      ctx.shadowOffsetX = 0
+      ctx.shadowOffsetY = 7
+      buildSerratedTicketPath(ctx, cardX, cardY, cardW, cardH, toothW, toothH)
+      ctx.fillStyle = "#FBF5E6"
       ctx.fill()
       ctx.restore()
 
-      ctx.beginPath()
-      ctx.moveTo(cardX, cardY + 4)
-      ctx.arcTo(cardX, cardY, cardX + 4, cardY, 4)
-      ctx.lineTo(cardX + cardW - 4, cardY)
-      ctx.arcTo(cardX + cardW, cardY, cardX + cardW, cardY + 4, 4)
-      ctx.lineTo(cardX + cardW, cardY + cardH)
-
-      const teeth = Math.round(cardW / toothW)
-      for (let i = teeth; i > 0; i -= 1) {
-        const rx = cardX + (i - 0.5) * toothW
-        const lx = cardX + (i - 1) * toothW
-        ctx.lineTo(rx, cardY + cardH + toothH)
-        ctx.lineTo(lx, cardY + cardH)
-      }
-      ctx.lineTo(cardX, cardY + 4)
-      ctx.closePath()
-
-      ctx.fillStyle = "#FBF5E6"
-      ctx.fill()
-      ctx.lineWidth = 1.2
-      ctx.strokeStyle = "#C2B290"
+      // Crisp outer paper hairline border
+      buildSerratedTicketPath(ctx, cardX, cardY, cardW, cardH, toothW, toothH)
+      ctx.lineWidth = 1
+      ctx.strokeStyle = "#CBBBA0"
       ctx.stroke()
 
-      ctx.strokeStyle = "rgba(158, 48, 36, 0.55)"
-      ctx.lineWidth = 1.4
+      // Inner crimson vintage receipt frame
+      ctx.strokeStyle = "rgba(158, 48, 36, 0.5)"
+      ctx.lineWidth = 1.3
       ctx.strokeRect(cardX + 9, cardY + 9, cardW - 18, cardH - 16)
 
+      // Ticket header: Logo + Brand + Timestamp on left
+      let logoDrawn = false
+      const logoX = cardX + 20
+      const logoY = cardY + 21
+      const logoSize = 30
+      if (logoImg) {
+        try {
+          ctx.save()
+          roundRectPath(ctx, logoX, logoY, logoSize, logoSize, 6)
+          ctx.clip()
+          ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize)
+          ctx.restore()
+
+          roundRectPath(ctx, logoX, logoY, logoSize, logoSize, 6)
+          ctx.lineWidth = 1
+          ctx.strokeStyle = "rgba(169, 134, 67, 0.6)"
+          ctx.stroke()
+          logoDrawn = true
+        } catch {
+          logoDrawn = false
+        }
+      }
+
+      const brandX = logoDrawn ? logoX + logoSize + 10 : cardX + 20
+      ctx.fillStyle = "#8C261B"
+      ctx.font = 'bold 12px "Songti SC", "Noto Serif SC", serif'
+      ctx.textAlign = "left"
+      ctx.textBaseline = "alphabetic"
+      ctx.fillText(t("ticket.brand"), brandX, cardY + 34)
+
+      ctx.font = "10px monospace"
+      ctx.fillStyle = "#806B51"
+      ctx.fillText(timestampText, brandX, cardY + 49)
+
+      // Verdict stamp on top-right (zero overlap with left-aligned header)
       ctx.save()
       ctx.translate(cardX + cardW - 58, cardY + 36)
-      ctx.rotate((-7 * Math.PI) / 180)
+      ctx.rotate((-6.5 * Math.PI) / 180)
       ctx.strokeStyle = color
-      ctx.lineWidth = 2.2
-      ctx.strokeRect(-42, -14, 84, 28)
+      ctx.lineWidth = 2.1
+      ctx.strokeRect(-40, -13, 80, 26)
       ctx.fillStyle = color
-      ctx.font = 'bold 13px "Songti SC", "Noto Serif SC", serif'
+      ctx.font = 'bold 12.5px "Songti SC", "Noto Serif SC", serif'
       ctx.textAlign = "center"
       ctx.textBaseline = "middle"
       ctx.fillText(stampText, 0, 0)
       ctx.restore()
 
-      ctx.fillStyle = "#8C261B"
-      ctx.font = 'bold 11.5px "Songti SC", "Noto Serif SC", serif'
-      ctx.textAlign = "center"
-      ctx.fillText(t("ticket.brand"), cardX + cardW / 2, cardY + 28)
-      ctx.font = "10px monospace"
-      ctx.fillStyle = "#806B51"
-      ctx.fillText(timestampText, cardX + cardW / 2, headerTimeY)
-
+      // Header dashed separator
       ctx.strokeStyle = "rgba(140, 108, 68, 0.45)"
+      ctx.lineWidth = 1
       ctx.setLineDash([3, 3])
       ctx.beginPath()
-      ctx.moveTo(cardX + 18, cardY + 56)
-      ctx.lineTo(cardX + cardW - 18, cardY + 56)
+      ctx.moveTo(cardX + 18, headerDivY)
+      ctx.lineTo(cardX + cardW - 18, headerDivY)
       ctx.stroke()
       ctx.setLineDash([])
 
+      // Hero dish title (auto-scales down if long)
       ctx.fillStyle = "#231911"
-      ctx.font = '900 28px "Songti SC", "Noto Serif SC", Georgia, serif'
+      ctx.textAlign = "center"
+      ctx.textBaseline = "alphabetic"
+      let dishFontSize = 30
+      ctx.font = `900 ${dishFontSize}px "Songti SC", "Noto Serif SC", Georgia, serif`
+      while (dishFontSize > 20 && ctx.measureText(dish).width > cardW - 44) {
+        dishFontSize -= 2
+        ctx.font = `900 ${dishFontSize}px "Songti SC", "Noto Serif SC", Georgia, serif`
+      }
       ctx.fillText(dish, cardX + cardW / 2, dishY)
 
       if (alts.length > 0) {
@@ -231,19 +377,29 @@ export function renderTicketPosterBlob(options: {
         ctx.fillText(
           t("ticket.alternatives", { items: alts.join("、") }),
           cardX + cardW / 2,
-          cardY + 120
+          dishY + 22
         )
       }
 
+      // Quote box (rounded, 1-2 cleanly wrapped lines)
       ctx.fillStyle = "rgba(168, 134, 82, 0.12)"
-      ctx.fillRect(cardX + 18, quoteY, cardW - 36, quoteH)
+      roundRectPath(ctx, cardX + 18, quoteY, cardW - 36, quoteH, 4)
+      ctx.fill()
       ctx.fillStyle = "#3B2B1C"
-      ctx.font = "12px sans-serif"
+      ctx.font = "12.5px sans-serif"
       ctx.textAlign = "center"
-      const displayMsg = msg.length > 24 ? `${msg.slice(0, 24)}...` : msg
-      ctx.fillText(`“${displayMsg}”`, cardX + cardW / 2, quoteY + 25)
+      ctx.textBaseline = "middle"
+      if (quoteLines.length <= 1) {
+        ctx.fillText(quoteLines[0] ?? "", cardX + cardW / 2, quoteY + quoteH / 2)
+      } else {
+        ctx.fillText(quoteLines[0] ?? "", cardX + cardW / 2, quoteY + 19)
+        ctx.fillText(quoteLines[1] ?? "", cardX + cardW / 2, quoteY + 38)
+      }
+      ctx.textBaseline = "alphabetic"
 
+      // Confidence & candidate distribution block
       ctx.strokeStyle = "rgba(140, 108, 68, 0.48)"
+      ctx.lineWidth = 1
       ctx.setLineDash([2, 2])
       ctx.beginPath()
       ctx.moveTo(cardX + 18, confY)
@@ -256,19 +412,18 @@ export function renderTicketPosterBlob(options: {
       ctx.font = "bold 11px monospace"
       ctx.fillStyle = "#362516"
       ctx.textAlign = "left"
-      ctx.fillText(t("ticket.confidence"), cardX + 26, confY + 18)
+      ctx.fillText(t("ticket.confidence"), cardX + 26, confY + 19)
       ctx.textAlign = "right"
-      ctx.fillText(`${Math.round(conf * 100)}%`, cardX + cardW - 26, confY + 18)
+      ctx.fillText(`${Math.round(conf * 100)}%`, cardX + cardW - 26, confY + 19)
 
-      ctx.textAlign = "left"
-      ctx.font = "10px sans-serif"
-      ctx.fillStyle = "#6B5740"
-      ctx.fillText(
-        t("ticket.distribution", { items: topPairsStr || t("ticket.confidencePick") }),
-        cardX + 26,
-        confY + 36
-      )
+      if (topPairsStr) {
+        ctx.textAlign = "left"
+        ctx.font = "10.5px sans-serif"
+        ctx.fillStyle = "#6B5740"
+        ctx.fillText(distText, cardX + 26, confY + 38)
+      }
 
+      // QR verification block
       ctx.fillStyle = "#FFFDF5"
       ctx.fillRect(qrX, qrBoxY, qrSize, qrSize)
       ctx.lineWidth = 1.2
@@ -310,7 +465,7 @@ export function renderTicketPosterBlob(options: {
       ctx.fillStyle = "#422F1C"
       ctx.fillText(`${t("ticket.serialPrefix")}${serialNo}`, metaX, qrBoxY + 18)
 
-      ctx.font = "bold 11px sans-serif"
+      ctx.font = "bold 11.5px sans-serif"
       ctx.fillStyle = "#4D3722"
       ctx.fillText(t("ticket.qrTitle"), metaX, qrBoxY + 38)
 
@@ -322,6 +477,7 @@ export function renderTicketPosterBlob(options: {
       ctx.fillStyle = "#9A722E"
       ctx.fillText(t("ticket.qrTag"), metaX, qrBoxY + 70)
 
+      // Bottom notice
       ctx.textAlign = "center"
       ctx.font = '9.5px "Songti SC", "Noto Serif SC", serif'
       ctx.fillStyle = "#8A6D4B"

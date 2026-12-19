@@ -1,5 +1,5 @@
 import "@fork-cast/shared/machine.css"
-import { useMemo, type ReactNode } from "react"
+import { useEffect, useMemo, type ReactNode } from "react"
 import { UtensilsCrossed } from "lucide-react"
 import { toast } from "sonner"
 import {
@@ -50,6 +50,7 @@ interface ForkCastPageInject {
     readonly hydrated: ObservableSource<boolean>
   }
   readonly iconUrl?: string
+  readonly fontUrl?: string
   readonly submitDecision: (craving: string) => Promise<boolean>
   readonly acceptDish: (dish: string) => void
   readonly revokeDish: (dish: string) => void
@@ -84,6 +85,30 @@ function ForkCastPluginPage(props: ForkCastPageProps): ReactNode {
   const secrets = props.useSecrets()
   const session = props.useSession()
   const hydrated = props.useHydrated()
+
+  useEffect(() => {
+    const url = props.fontUrl?.trim()
+    if (!url || typeof document === "undefined") return
+    if (typeof FontFace === "function" && document.fonts) {
+      const exists = Array.from(document.fonts).some(
+        (f) => f.family.replace(/^["']|["']$/g, "") === "Ma Shan Zheng" && f.status === "loaded"
+      )
+      if (exists) return
+      const face = new FontFace("Ma Shan Zheng", `url("${url}") format("woff2")`, {
+        weight: "400",
+        style: "normal",
+        display: "swap",
+      })
+      void face
+        .load()
+        .then((loaded) => {
+          document.fonts.add(loaded)
+        })
+        .catch(() => {
+          // Graceful fallback to system Kaiti stack
+        })
+    }
+  }, [props.fontUrl])
 
   const adapter = useMemo<ForkCastPlatformAdapter>(
     () => ({
@@ -335,6 +360,7 @@ export const forkCastPlugin = definePlugin({
             hydrated: dataStore.hydrated,
           },
           iconUrl: assets?.url("assets/icon.png"),
+          fontUrl: assets?.url("assets/ma-shan-zheng.woff2"),
           submitDecision,
           acceptDish: () => sessionStore.actions.setDecision(null),
           revokeDish: (dish) => {

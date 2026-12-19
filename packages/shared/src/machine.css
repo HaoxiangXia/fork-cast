@@ -620,17 +620,18 @@
       rgba(138, 114, 78, 0.2) 26px
     );
   padding: 1px 4px 2px 16px;
-  font-size: 16px;
+  font-size: 19px;
   line-height: 26px;
-  color: var(--fc-ink-espresso);
-  font-family: inherit;
+  color: #2B2118;
+  font-family: "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", cursive, serif;
   resize: none;
   outline: none;
   -webkit-appearance: none;
 }
 .fc-root .fc-pad-textarea::placeholder {
+  font-family: inherit;
   color: #9A876E;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 /* T3: Printed Dim-Sum Style Checklist at Bottom of Order Pad */
@@ -667,9 +668,9 @@
   min-height: 38px;
   padding: 4px 2px;
   cursor: pointer;
-  font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
-  font-size: 13px;
-  font-weight: 700;
+  font-family: "Ma Shan Zheng", "Kaiti SC", "STKaiti", "KaiTi", cursive, serif;
+  font-size: 16px;
+  font-weight: 400;
   color: #3E2B19;
   transition: color 0.12s ease;
 }
@@ -1105,6 +1106,16 @@
   width: 100%;
   height: 100%;
   display: block;
+}
+.fc-root .fc-receipt-qr-fallback,
+.fc-modal-backdrop .fc-receipt-qr-fallback {
+  width: 100%;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  color: #826B50;
+  overflow-wrap: anywhere;
 }
 .fc-root .fc-receipt-qr-meta,
 .fc-modal-backdrop .fc-receipt-qr-meta {
@@ -2112,13 +2123,19 @@
 }
 
 @media (max-width: 480px) {
-  .fc-root { padding: 8px 6px 16px; }
+  .fc-root {
+    padding:
+      calc(8px + env(safe-area-inset-top, 0px))
+      calc(6px + env(safe-area-inset-right, 0px))
+      calc(16px + env(safe-area-inset-bottom, 0px))
+      calc(6px + env(safe-area-inset-left, 0px));
+  }
   .fc-root .fc-diner-chassis { padding: 13px 10px 18px; }
   .fc-root .fc-brow-top-row { flex-wrap: wrap; gap: 6px 8px; padding: 8px 9px; }
   .fc-root .fc-brass-plaque { padding: 4px 12px; gap: 5px; flex-wrap: wrap; }
   .fc-root .fc-plaque-title { font-size: 14px; letter-spacing: 1px; }
   .fc-root .fc-plaque-sub { font-size: 9.5px; letter-spacing: 0.3px; }
-  .fc-root .fc-bakelite-btn { min-height: 40px; padding: 6px 10px; font-size: 12px; }
+  .fc-root .fc-bakelite-btn { min-height: 44px; padding: 6px 10px; font-size: 12px; }
   .fc-root .fc-brow-flap-row { padding: 7px 8px 8px; gap: 6px; }
   .fc-root .fc-flap-clock-bar { gap: 4px; }
   .fc-root .fc-flap-date-part, .fc-root .fc-flap-time-part { gap: 2px; }
@@ -2130,33 +2147,67 @@
   .fc-root .fc-diner-inner-frame,
   .fc-modal-backdrop .fc-diner-inner-frame { padding: 11px 10px 10px; }
   .fc-root .fc-ticket-header,
-  .fc-modal-backdrop .fc-ticket-header { padding: 2px 58px 8px; }
+  .fc-modal-backdrop .fc-ticket-header {
+    text-align: left;
+    padding: 2px 78px 8px 4px;
+  }
   .fc-root .fc-ticket-brand,
   .fc-modal-backdrop .fc-ticket-brand { font-size: 11px; letter-spacing: 0.8px; }
   .fc-root .fc-stamp-seal,
   .fc-modal-backdrop .fc-stamp-seal { top: 7px; right: 7px; font-size: 11px; padding: 3px 6px; letter-spacing: 0.8px; }
   .fc-root .fc-verdict-dish,
   .fc-modal-backdrop .fc-verdict-dish { font-size: 25px; }
+  .fc-root .fc-checklist-items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .fc-root .fc-check-item { min-height: 44px; }
   .fc-root .fc-ticket-controls.fc-key-tray { flex-wrap: wrap; gap: 7px; padding: 8px; }
   .fc-root .fc-ticket-controls.fc-key-tray .fc-btn-eat { flex: 1 1 100%; font-size: 14px; }
   .fc-root .fc-ticket-controls.fc-key-tray .fc-btn-share-ticket,
   .fc-root .fc-ticket-controls.fc-key-tray .fc-btn-revoke { flex: 1 1 calc(50% - 4px); font-size: 12.5px; padding: 0 8px; }
   .fc-root .fc-pad-form-header { flex-direction: column; align-items: flex-start; gap: 3px; }
   .fc-root .fc-pad-sub-col { border-left: none; padding-left: 0; text-align: left; max-width: 100%; }
-  .fc-modal-backdrop { padding: 8px; }
+  .fc-modal-backdrop {
+    padding:
+      calc(8px + env(safe-area-inset-top, 0px))
+      calc(8px + env(safe-area-inset-right, 0px))
+      calc(8px + env(safe-area-inset-bottom, 0px))
+      calc(8px + env(safe-area-inset-left, 0px));
+  }
   .fc-modal-backdrop .fc-modal-box { max-height: 92vh; max-height: 92dvh; }
   .fc-modal-backdrop .fc-modal-head { padding: 10px 12px; }
   .fc-modal-backdrop .fc-modal-content { padding: 12px; gap: 11px; }
+  .fc-modal-backdrop .fc-modal-close { width: 44px; height: 44px; font-size: 16px; }
   .fc-modal-backdrop .fc-welcome-pool-card { padding: 9px 10px; }
   .fc-modal-backdrop .fc-welcome-footer { flex-direction: column-reverse; align-items: stretch; gap: 8px; padding: 10px 12px 12px; }
+  .fc-modal-backdrop .fc-welcome-footer .fc-btn-eat {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 2px 0 #0B2B1A,
+      0 3px 7px rgba(0, 0, 0, 0.28);
+  }
+  .fc-modal-backdrop .fc-welcome-footer .fc-btn-eat:active {
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), 0 0 0 #0B2B1A;
+  }
+  .fc-modal-backdrop .fc-welcome-mini-btn { min-height: 44px; }
   .fc-modal-backdrop .fc-welcome-footer-sec,
   .fc-modal-backdrop .fc-welcome-footer-pri { flex: none; width: 100%; }
   .fc-modal-backdrop .fc-gateway-chip-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fc-modal-backdrop .fc-gateway-chip-row .fc-choice-chip:first-child { grid-column: 1 / -1; }
-  .fc-modal-backdrop .fc-history-chip { min-height: 42px; padding: 6px 9px; }
-  .fc-modal-backdrop .fc-quick-tag { min-height: 40px; padding: 6px 6px; font-size: 11.5px; }
+  .fc-modal-backdrop .fc-history-chip { min-height: 44px; padding: 6px 9px; }
+  .fc-modal-backdrop .fc-quick-tag {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 6px;
+    font-size: 11.5px;
+  }
   .fc-modal-backdrop .fc-backup-row .fc-btn-ledger-secondary { min-width: 0; padding: 0 8px; font-size: 11.5px; }
   .fc-modal-backdrop .fc-share-action-row { flex-direction: column; }
+  .fc-root .fc-footer-github-link { min-height: 44px; }
 }
 @media (max-width: 350px) {
   .fc-modal-backdrop .fc-welcome-preset-grid,
