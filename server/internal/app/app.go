@@ -435,7 +435,7 @@ func (s *Server) handleWeb(w http.ResponseWriter, r *http.Request) {
 		stat, statErr := f.Stat()
 		_ = f.Close()
 		if statErr == nil && !stat.IsDir() {
-			if strings.HasPrefix(cleaned, "assets/") {
+			if strings.HasPrefix(cleaned, "assets/") || strings.HasPrefix(cleaned, "fonts/") {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			} else {
 				w.Header().Set("Cache-Control", "no-cache, must-revalidate")

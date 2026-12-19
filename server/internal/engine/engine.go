@@ -8,8 +8,9 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"math/rand"
+	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -85,7 +86,6 @@ func (e *UpstreamError) Unwrap() error {
 type Engine struct {
 	cfg        config.Config
 	httpClient *http.Client
-	rng        *rand.Rand
 }
 
 func New(cfg config.Config, httpClient *http.Client) *Engine {
@@ -95,7 +95,6 @@ func New(cfg config.Config, httpClient *http.Client) *Engine {
 	return &Engine{
 		cfg:        cfg,
 		httpClient: httpClient,
-		rng:        rand.New(rand.NewSource(time.Now().UnixNano())),
 	}
 }
 
@@ -200,7 +199,7 @@ func (e *Engine) Decide(ctx context.Context, in Input) (Output, error) {
 		strings.Contains(lower, "anything goes") ||
 		strings.Contains(lower, "surprise me")
 	if isZhRandom || isEnRandom {
-		chosen := pool[e.rng.Intn(len(pool))]
+		chosen := pool[rand.IntN(len(pool))]
 		entry := newHistoryEntry(chosen, string(VerdictDecisivePick), in.Craving)
 		msg := fmt.Sprintf("随性就餐模式触发！直接为你随机锁定：【%s】。尽情享用吧！", chosen)
 		if !isZhRandom {
@@ -254,9 +253,11 @@ func (e *Engine) Decide(ctx context.Context, in Input) (Output, error) {
 	rawBase := ""
 	if in.HasBYOK {
 		rawBase = strings.TrimSpace(in.BaseURL)
-		if strings.EqualFold(strings.TrimRight(rawBase, "/"), "https://eat.march7th.codes") ||
-			strings.EqualFold(strings.TrimRight(rawBase, "/"), "http://eat.march7th.codes") {
-			rawBase = ""
+		if u, err := url.Parse(rawBase); err == nil {
+			h := strings.TrimRight(strings.ToLower(u.Hostname()), ".")
+			if (u.Scheme == "https" || u.Scheme == "http") && h == "eat.march7th.codes" && u.User == nil && (u.Port() == "" || u.Port() == "443") {
+				rawBase = ""
+			}
 		}
 		if rawBase != "" {
 			if _, err := netguard.ValidateUpstreamURL(rawBase); err != nil {
@@ -282,7 +283,7 @@ func (e *Engine) Decide(ctx context.Context, in Input) (Output, error) {
 		switch {
 		case rawBase != "":
 			base = config.NormalizeTypeSafeBaseURL(rawBase, isD1 || strings.Contains(strings.ToLower(rawBase), "liquid.ai"))
-		case isD1 || (!config.HasVercelKeyPrefix(activeKey) && e.cfg.TypeSafeAPIKey == "" && e.cfg.LiquidAPIKey != ""):
+		case isD1 || (!in.HasBYOK && !config.HasVercelKeyPrefix(activeKey) && e.cfg.TypeSafeAPIKey == "" && e.cfg.LiquidAPIKey != ""):
 			base = e.cfg.LiquidBaseURL
 		case config.HasVercelKeyPrefix(activeKey):
 			base = config.DefaultVercelBaseURL
@@ -587,7 +588,7 @@ func (e *Engine) routeVerdict(
 
 	if top2.name != "" && margin < 0.12 && (top1.prob+top2.prob) > (1.2*2*uniform) {
 		contenders := []string{top1.name, top2.name}
-		winner := contenders[e.rng.Intn(len(contenders))]
+		winner := contenders[rand.IntN(len(contenders))]
 		entry := newHistoryEntry(winner, string(VerdictDilemmaDuel), craving)
 		return Output{
 			Verdict:        VerdictDilemmaDuel,
@@ -663,7 +664,7 @@ func (e *Engine) mockDecide(craving string, pool []string, model string) Output 
 			s += 0.50
 		}
 		if (strings.Contains(craving, "纠结") || strings.Contains(craving, "对决")) && (strings.Contains(c, "麻辣烫") || strings.Contains(c, "重庆小面")) {
-			s = 0.35
+			s += 0.35
 		}
 		scores[c] = s
 		total += s

@@ -51,7 +51,7 @@ func ValidateUpstreamURL(raw string) (*url.URL, error) {
 	if u.User != nil {
 		return nil, fmt.Errorf("%w: userinfo in URL is not allowed", ErrUnsafeURL)
 	}
-	host := strings.ToLower(u.Hostname())
+	host := strings.TrimRight(strings.ToLower(u.Hostname()), ".")
 	if host == "" {
 		return nil, fmt.Errorf("%w: empty hostname", ErrUnsafeURL)
 	}

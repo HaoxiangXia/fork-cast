@@ -212,7 +212,9 @@
 
     async function loadStats() {
       try {
-        const res = await fetch(`/api/stats?days=${currentDays}`, { cache: "no-store" });
+        const token = new URLSearchParams(window.location.search).get("token") || "";
+        const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+        const res = await fetch(`/api/stats?days=${currentDays}`, { cache: "no-store", headers });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const today = data.today;

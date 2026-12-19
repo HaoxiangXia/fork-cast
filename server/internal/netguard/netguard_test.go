@@ -22,7 +22,11 @@ func TestValidateUpstreamURLBlocksSSRF(t *testing.T) {
 		"https://user:pass@api.typesafe.ai",
 		"https://api.typesafe.ai:8080",
 		"https://eat.march7th.codes",
+		"https://eat.march7th.codes.",
+		"https://eat.march7th.codes./v1/systemone",
+		"https://localhost./test",
 		"https://mybox.tail1234.ts.net",
+		"https://mybox.tail1234.ts.net.",
 		"file:///etc/passwd",
 		"gopher://127.0.0.1:6379",
 	}
