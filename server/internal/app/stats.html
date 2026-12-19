@@ -59,6 +59,29 @@
       font-size: 13px;
     }
     .alert.show { display: block; }
+    .auth-box {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--brass);
+      border-radius: 10px;
+      padding: 14px 16px;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .auth-box.show { display: flex; }
+    .auth-box input {
+      flex: 1 1 240px;
+      background: #0b1410;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    .auth-box input:focus { border-color: var(--brass); }
+    .auth-box button { border-color: var(--brass); color: var(--brass); }
     .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
     .card h2 { font-size: 14px; color: var(--brass); margin-bottom: 12px; }
     .bars { display: flex; align-items: flex-end; gap: 6px; height: 150px; padding-top: 8px; }
@@ -97,6 +120,11 @@
     </header>
 
     <div class="alert" id="health-alert"></div>
+
+    <form class="auth-box" id="auth-box">
+      <input type="password" id="token-input" placeholder="输入 STATS_TOKEN 访问统计数据" autocomplete="off" />
+      <button type="submit">验证</button>
+    </form>
 
     <section class="kpis">
       <div class="card">
@@ -210,12 +238,51 @@
       }
     }
 
-    async function loadStats() {
+    const TOKEN_STORAGE_KEY = "fc_stats_token";
+
+    function readStoredToken() {
       try {
-        const token = new URLSearchParams(window.location.search).get("token") || "";
+        return sessionStorage.getItem(TOKEN_STORAGE_KEY) || "";
+      } catch {
+        return "";
+      }
+    }
+
+    function saveStoredToken(token) {
+      try {
+        if (token) sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+        else sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
+    }
+
+    (function stripUrlToken() {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("token")) {
+          url.searchParams.delete("token");
+          window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+    })();
+
+    async function loadStats() {
+      const authBox = document.getElementById("auth-box");
+      try {
+        const token = readStoredToken();
         const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
         const res = await fetch(`/api/stats?days=${currentDays}`, { cache: "no-store", headers });
+        if (res.status === 401) {
+          saveStoredToken("");
+          authBox.classList.add("show");
+          document.getElementById("meta-updated").textContent = "需要输入 STATS_TOKEN 访问统计数据";
+          return;
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        authBox.classList.remove("show");
         const data = await res.json();
         const today = data.today;
         const totals = data.totals;
@@ -309,6 +376,15 @@
         currentDays = Number(btn.dataset.days);
         void loadStats();
       });
+    });
+    document.getElementById("auth-box").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("token-input");
+      const val = (input.value || "").trim();
+      if (!val) return;
+      saveStoredToken(val);
+      input.value = "";
+      void loadStats();
     });
     document.getElementById("btn-refresh").addEventListener("click", () => void loadStats());
     void loadStats();

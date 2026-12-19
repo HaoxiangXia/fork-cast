@@ -159,17 +159,7 @@ function utf8ByteLength(text: string): number {
 
 export function buildCompactQrUrl(baseUrl: string, dish: string): string {
   const base = baseUrl.replace(/\/+$/, "")
-  const build = (value: string) =>
-    `${base}/?${new URLSearchParams({ share: "1", dish: value }).toString()}`
-
-  const full = build(dish)
+  const full = `${base}/?${new URLSearchParams({ share: "1", dish }).toString()}`
   if (utf8ByteLength(full) <= COMPACT_QR_URL_MAX_BYTES) return full
-
-  const chars = Array.from(dish)
-  while (chars.length > 0) {
-    chars.pop()
-    const candidate = build(chars.join(""))
-    if (utf8ByteLength(candidate) <= COMPACT_QR_URL_MAX_BYTES) return candidate
-  }
-  return base || baseUrl
+  return ""
 }

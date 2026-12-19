@@ -80,8 +80,8 @@ export function TicketPaper({
           )}
           <div className="fc-receipt-footer-section">
             <div className="fc-receipt-qr-row">
-              <div className="fc-receipt-qr-box">
-                {qrData ? (
+              {qrData && (
+                <div className="fc-receipt-qr-box">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox={`0 0 ${qrData.viewBoxSize} ${qrData.viewBoxSize}`}
@@ -92,18 +92,16 @@ export function TicketPaper({
                     <rect width="100%" height="100%" fill="#FFFDF5" />
                     <path d={qrData.path} fill="#231911" />
                   </svg>
-                ) : (
-                  <span className="fc-receipt-qr-fallback" role="img" aria-label={t("ticket.qrUnavailable")}>
-                    {t("ticket.qrUnavailable")}
-                  </span>
-                )}
-              </div>
+                </div>
+              )}
               <div className="fc-receipt-qr-meta">
                 <div className="fc-receipt-serial">
                   {t("ticket.serialPrefix")}
                   {serialNo}
                 </div>
-                <div className="fc-receipt-qr-title">{t("ticket.qrTitle")}</div>
+                <div className="fc-receipt-qr-title">
+                  {qrData ? t("ticket.qrTitle") : t("ticket.qrTooLongTitle")}
+                </div>
                 <div className="fc-receipt-qr-sub">{t("ticket.qrSub")}</div>
                 <div className="fc-receipt-engine-tag">{t("ticket.qrTag")}</div>
               </div>

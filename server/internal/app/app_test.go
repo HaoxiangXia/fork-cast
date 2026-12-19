@@ -99,6 +99,18 @@ func TestAdminMuxServesStatsAndOptionalToken(t *testing.T) {
 	srv, _ := newTestServer(t, cfg, nil)
 	admin := srv.AdminHandler()
 
+	// GET /stats HTML shell is served without token (no sensitive data embedded)
+	rrPage := httptest.NewRecorder()
+	admin.ServeHTTP(rrPage, httptest.NewRequest("GET", "/stats", nil))
+	if rrPage.Code != http.StatusOK {
+		t.Fatalf("expected 200 for /stats shell, got %d", rrPage.Code)
+	}
+	// Query token must NOT be accepted on /api/stats -> 401
+	rrQuery := httptest.NewRecorder()
+	admin.ServeHTTP(rrQuery, httptest.NewRequest("GET", "/api/stats?token=secret-token-123", nil))
+	if rrQuery.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 with query token, got %d", rrQuery.Code)
+	}
 	// Without token -> 401
 	rr := httptest.NewRecorder()
 	admin.ServeHTTP(rr, httptest.NewRequest("GET", "/api/stats", nil))

@@ -424,42 +424,46 @@ export function renderTicketPosterBlob(options: {
       }
 
       // QR verification block
-      ctx.fillStyle = "#FFFDF5"
-      ctx.fillRect(qrX, qrBoxY, qrSize, qrSize)
-      ctx.lineWidth = 1.2
-      ctx.strokeStyle = "#967B52"
-      ctx.strokeRect(qrX, qrBoxY, qrSize, qrSize)
+      let qrDrawn = false
+      if (shareUrl.trim() !== "") {
+        try {
+          const matrix = createQRCodeMatrix(shareUrl)
+          const mLen = matrix.length
+          const qrCanvas = document.createElement("canvas")
+          qrCanvas.width = mLen
+          qrCanvas.height = mLen
+          const qrCtx = qrCanvas.getContext("2d")
+          if (qrCtx) {
+            ctx.fillStyle = "#FFFDF5"
+            ctx.fillRect(qrX, qrBoxY, qrSize, qrSize)
+            ctx.lineWidth = 1.2
+            ctx.strokeStyle = "#967B52"
+            ctx.strokeRect(qrX, qrBoxY, qrSize, qrSize)
 
-      try {
-        const matrix = createQRCodeMatrix(shareUrl)
-        const mLen = matrix.length
-        const qrCanvas = document.createElement("canvas")
-        qrCanvas.width = mLen
-        qrCanvas.height = mLen
-        const qrCtx = qrCanvas.getContext("2d")
-        if (qrCtx) {
-          const imgData = qrCtx.createImageData(mLen, mLen)
-          for (let r = 0; r < mLen; r += 1) {
-            for (let c = 0; c < mLen; c += 1) {
-              const idx = (r * mLen + c) * 4
-              const dark = Boolean(matrix[r]?.[c])
-              imgData.data[idx] = dark ? 35 : 255
-              imgData.data[idx + 1] = dark ? 25 : 253
-              imgData.data[idx + 2] = dark ? 17 : 245
-              imgData.data[idx + 3] = 255
+            const imgData = qrCtx.createImageData(mLen, mLen)
+            for (let r = 0; r < mLen; r += 1) {
+              for (let c = 0; c < mLen; c += 1) {
+                const idx = (r * mLen + c) * 4
+                const dark = Boolean(matrix[r]?.[c])
+                imgData.data[idx] = dark ? 35 : 255
+                imgData.data[idx + 1] = dark ? 25 : 253
+                imgData.data[idx + 2] = dark ? 17 : 245
+                imgData.data[idx + 3] = 255
+              }
             }
+            qrCtx.putImageData(imgData, 0, 0)
+            ctx.save()
+            ctx.imageSmoothingEnabled = false
+            ctx.drawImage(qrCanvas, qrX + 4, qrBoxY + 4, qrSize - 8, qrSize - 8)
+            ctx.restore()
+            qrDrawn = true
           }
-          qrCtx.putImageData(imgData, 0, 0)
-          ctx.save()
-          ctx.imageSmoothingEnabled = false
-          ctx.drawImage(qrCanvas, qrX + 4, qrBoxY + 4, qrSize - 8, qrSize - 8)
-          ctx.restore()
+        } catch {
+          qrDrawn = false
         }
-      } catch {
-        // Ignore QR fallback on poster canvas
       }
 
-      const metaX = qrX + qrSize + 14
+      const metaX = qrDrawn ? qrX + qrSize + 14 : cardX + 20
       ctx.textAlign = "left"
       ctx.font = "bold 10px monospace"
       ctx.fillStyle = "#422F1C"
@@ -467,7 +471,7 @@ export function renderTicketPosterBlob(options: {
 
       ctx.font = "bold 11.5px sans-serif"
       ctx.fillStyle = "#4D3722"
-      ctx.fillText(t("ticket.qrTitle"), metaX, qrBoxY + 38)
+      ctx.fillText(qrDrawn ? t("ticket.qrTitle") : t("ticket.qrTooLongTitle"), metaX, qrBoxY + 38)
 
       ctx.font = "10px sans-serif"
       ctx.fillStyle = "#826B50"

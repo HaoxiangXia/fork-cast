@@ -74,7 +74,7 @@ func (s *Server) PublicHandler() http.Handler {
 // on a separate listener bound to Tailscale / loopback.
 func (s *Server) AdminHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /stats", s.requireStatsAuth(s.handleStatsPage))
+	mux.HandleFunc("GET /stats", s.handleStatsPage)
 	mux.HandleFunc("GET /api/stats", s.requireStatsAuth(s.handleStatsAPI))
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
@@ -120,12 +120,6 @@ func (s *Server) requireStatsAuth(next http.HandlerFunc) http.HandlerFunc {
 		if strings.HasPrefix(auth, "Bearer ") {
 			token := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
 			if subtle.ConstantTimeCompare([]byte(token), []byte(s.cfg.StatsToken)) == 1 {
-				next(w, r)
-				return
-			}
-		}
-		if q := strings.TrimSpace(r.URL.Query().Get("token")); q != "" {
-			if subtle.ConstantTimeCompare([]byte(q), []byte(s.cfg.StatsToken)) == 1 {
 				next(w, r)
 				return
 			}
@@ -435,7 +429,7 @@ func (s *Server) handleWeb(w http.ResponseWriter, r *http.Request) {
 		stat, statErr := f.Stat()
 		_ = f.Close()
 		if statErr == nil && !stat.IsDir() {
-			if strings.HasPrefix(cleaned, "assets/") || strings.HasPrefix(cleaned, "fonts/") {
+			if strings.HasPrefix(cleaned, "assets/") {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			} else {
 				w.Header().Set("Cache-Control", "no-cache, must-revalidate")

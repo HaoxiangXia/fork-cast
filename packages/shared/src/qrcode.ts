@@ -480,6 +480,7 @@ export function tryGetQRCodePathData(text: string, margin = 2): {
   readonly viewBoxSize: number
   readonly path: string
 } | null {
+  if (!text.trim()) return null
   try {
     return getQRCodePathData(text, margin)
   } catch {
