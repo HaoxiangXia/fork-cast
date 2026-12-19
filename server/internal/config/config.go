@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	Version              = "2.0.0"
+	Version              = "2.1.0"
 	CandidatePoolCap     = 36
 	MaxHistoryEntries    = 120
 	MaxCravingRunes      = 400

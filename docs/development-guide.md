@@ -1,6 +1,6 @@
-# 吃了么 (Fork-Cast) 开发与本地调试指南（v2.0.0）
+# 吃了么 (Fork-Cast) 开发与本地调试指南（v2.1.0）
 
-本文档介绍如何在本地启动、开发、构建和验证 Fork-Cast v2.0.0（Go 单二进制后端 + `pnpm` workspace 共享 React 19/TS 前端架构）。
+本文档介绍如何在本地启动、开发、构建和验证 Fork-Cast v2.1.0（Go 单二进制后端 + `pnpm` workspace 共享 React 19/TS 前端架构）。
 
 ---
 
@@ -18,7 +18,7 @@ fork-cast/
 │   └── web/                # go:embed 内嵌 apps/web 构建产物（server/web/dist）
 ├── packages/shared/        # Web 与 Orahako 插件共享 React 19 + TS 核心、CSS、QRCode、海报与字典
 ├── apps/web/               # 薄 Vite Web 壳（localStorage + fetch + 分享横幅）
-└── apps/orahako-plugin/    # 薄 Orahako API v1 插件壳（2.0.0）
+└── apps/orahako-plugin/    # 薄 Orahako API v1 插件壳（2.1.0）
 ```
 
 - **单二进制部署**：`apps/web` 构建产物输出到 `server/web/dist`，由 Go `embed` 直接打进可执行文件（约 11 MB，常驻 RSS 约 10–15 MB），生产容器零 Node.js 运行时。
@@ -112,6 +112,6 @@ cd server && go vet ./... && go test -race ./... && cd ..
 pnpm typecheck
 pnpm build:web
 
-# Orahako 插件严格打包（产出 apps/orahako-plugin/codes.march7th.fork-cast-2.0.0.zip）
+# Orahako 插件严格打包（产出 apps/orahako-plugin/codes.march7th.fork-cast-2.1.0.zip）
 pnpm pack:plugin:strict
 ```

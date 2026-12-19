@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fork-Cast v2.0.0 server updater (pulls latest GHCR image, restarts container, checks health)
+# Fork-Cast v2.1.0 server updater (pulls latest GHCR image, restarts container, checks health)
 
 set -euo pipefail
 

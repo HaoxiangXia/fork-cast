@@ -1,4 +1,4 @@
-# Fork-Cast v2.0.0
+# Fork-Cast v2.1.0
 
 > 不做选择题，输入大白话直接拍板 · 零标签随性就餐决策机
 
@@ -7,14 +7,14 @@
 - **`server/`**：Go 静态单二进制后端（`net/http` + 纯 Go SQLite WAL `modernc.org/sqlite` + `embed` 内嵌 Web 静态资源），常驻约 10–20MB，非 root 只读容器运行。
 - **`packages/shared/`**：React 19 + TypeScript 共享核心（决策 API 客户端、统一中英文文案字典、`machine.css`、QRCode、海报 Canvas 渲染、热敏餐券、盲盒、双雄决斗、设置与欢迎弹窗）。
 - **`apps/web/`**：薄 Vite Web 壳（`localStorage`、`fetch`、`X-Client: web`、安全 React 分享横幅），构建产物直接内嵌进 Go 二进制，生产零 Node 运行时。
-- **`apps/orahako-plugin/`**：薄 Orahako API v1 插件壳（`2.0.0`，`storage.local` / `storage.secure`、`http.send`、`X-Client: orahako-plugin`）。
+- **`apps/orahako-plugin/`**：薄 Orahako API v1 插件壳（`2.1.0`，`storage.local` / `storage.secure`、`http.send`、`X-Client: orahako-plugin`）。
 
 ## 双端口隔离
 
 - **公网端口 `:8000`**（仅挂 Caddy / Cloudflare）：`/`、`/api/health`、`/api/quota`、`/api/decide`；**不注册 `/stats` 或 `/api/stats`**。
 - **独立管理端口 `:8001`**（建议仅绑 Tailscale IP 如 `100.64.0.35:8001:8001`，本地默认 `127.0.0.1:8001:8001`）：`/stats`、`/api/stats`（默认免密码依赖 Tailscale 隔离；如需多人共享 Tailnet，可配可选 `STATS_TOKEN`）。
 
-## API 契约（v2.0.0 · 纯无状态）
+## API 契约（v2.1.0 · 纯无状态）
 
 - `GET /api/health`
 - `GET /api/quota?device_id=...`
